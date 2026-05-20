@@ -15,7 +15,7 @@ anyio==4.13.0
     #   httpx
     #   starlette
     #   watchfiles
-backports-asyncio-runner==1.2.0
+backports-asyncio-runner==1.2.0 ; python_version < "3.11"
     # via pytest-asyncio
 boto3==1.43.12
     # via -r requirements.in
