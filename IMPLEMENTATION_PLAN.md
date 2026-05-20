@@ -1112,10 +1112,10 @@ Revision note: replaced hardcoded frontend account-console links with Keycloak-g
 - [ ] Verify every internal `/internal/...` route requires `X-Internal-Token`
 - [x] Confirm internal routes are not exposed through nginx public routing
 - [x] Add explicit tests for unauthenticated, wrong-role, wrong-audience, and wrong-internal-token access
-- [ ] For temporary password return, mark the response `Cache-Control: no-store`
-- [ ] For temporary password return, ensure the temporary password is shown only once and is never logged
-- [ ] Ensure request and error logs do not include bearer tokens, internal tokens, temporary passwords, reset links, or full database URLs
-- [ ] Add log redaction for known sensitive header and field names
+- [x] For temporary password return, mark the response `Cache-Control: no-store`
+- [x] For temporary password return, ensure the temporary password is shown only once and is never logged
+- [x] Ensure request and error logs do not include bearer tokens, internal tokens, temporary passwords, reset links, or full database URLs
+- [x] Add log redaction for known sensitive header and field names
 
 ### 6.15.6.1 Access-control regression baseline
 
@@ -1124,6 +1124,14 @@ Revision note: replaced hardcoded frontend account-console links with Keycloak-g
 - [x] Add representative internal-route tests proving browser bearer tokens and wrong `X-Internal-Token` values are rejected across catalog, search, activity, and file services
 - [x] Add explicit unauthenticated admin-route coverage alongside the existing wrong-role admin coverage
 - [x] Extend nginx smoke coverage to include file-service internal route non-exposure
+
+### 6.15.6.2 Temporary-password handling and log-redaction baseline
+
+- [x] Add shared log redaction for bearer tokens, internal tokens, temporary passwords, reset links, and credential-bearing database URLs before stdlib or structlog JSON output is emitted
+- [x] Add logging regression tests covering stdlib logs, structured admin events, and request-failure logs
+- [x] Clear the admin temporary-password notice on dismiss, refresh, other admin actions, and when leaving the admin view
+- [x] Add frontend regression coverage for the one-time temporary-password notice lifecycle
+- [x] Tighten nginx smoke coverage so admin `Cache-Control: no-store` remains explicit
 
 ### 6.15.7 OWASP baseline review
 
