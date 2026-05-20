@@ -601,7 +601,11 @@ def test_ci_workflow_runs_gitleaks_before_heavier_jobs() -> None:
     assert 'if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then' in workflow
     assert "git rev-list --max-parents=0 HEAD" in workflow
     assert "fetch-depth: 0" in workflow
-    assert "needs: secret-scan" in workflow
+    assert "dependency-scan:" in workflow
+    assert ".venv/bin/pip install pip-audit" in workflow
+    assert ".venv/bin/pip-audit -r requirements.txt" in workflow
+    assert "npm audit --omit=dev --audit-level=high" in workflow
+    assert "needs:\n      - secret-scan\n      - dependency-scan" in workflow
 
 
 def test_gitleaks_config_allowlists_fake_env_fixtures() -> None:
