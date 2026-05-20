@@ -41,15 +41,19 @@ def _read_env_values() -> dict[str, str]:
     return values
 
 
-def _forbidden_markers() -> list[str]:
+def _forbidden_markers() -> list[tuple[str, str]]:
     env_values = _read_env_values()
-    markers = list(SECRET_ENV_KEYS)
+    markers = [("secret-env-name", key) for key in SECRET_ENV_KEYS]
     for key in SECRET_ENV_KEYS:
         value = env_values.get(key)
         if value and not value.startswith("${") and len(value) >= 8:
-            markers.append(value)
-    markers.extend(FORBIDDEN_INTERNAL_HOSTS)
+            markers.append(("secret-example-value", value))
+    markers.extend(("internal-hostname", host) for host in FORBIDDEN_INTERNAL_HOSTS)
     return markers
+
+
+def _render_failure(path: Path, category: str) -> str:
+    return f"{path.relative_to(PROJECT_ROOT)} contains forbidden {category}"
 
 
 def main() -> int:
@@ -62,16 +66,16 @@ def main() -> int:
         *DIST_ROOT.rglob("*.js"),
     ])
     forbidden = _forbidden_markers()
-    failures: list[str] = []
+    failures: set[str] = set()
 
     for path in bundle_paths:
         contents = path.read_text()
-        for marker in forbidden:
+        for category, marker in forbidden:
             if marker in contents:
-                failures.append(f"{path.relative_to(PROJECT_ROOT)} contains forbidden marker: {marker}")
+                failures.add(_render_failure(path, category))
 
     if failures:
-        print("\n".join(failures), file=sys.stderr)
+        print("\n".join(sorted(failures)), file=sys.stderr)
         return 1
 
     print("frontend dist scan passed")

@@ -3,6 +3,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from tests.smoke import check_frontend_dist_security
+
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 FRONTEND_SRC = PROJECT_ROOT / "apps" / "frontend" / "src"
@@ -97,3 +99,15 @@ def test_frontend_source_uses_only_gateway_and_keycloak_relative_paths() -> None
     assert '"/internal/' not in api_source
     assert '"/realms/' not in api_source
     assert '"/realms/' in auth_source or "`/realms/" in auth_source
+
+
+def test_frontend_dist_security_scan_redacts_matched_markers_in_output() -> None:
+    rendered = check_frontend_dist_security._render_failure(
+        check_frontend_dist_security.PROJECT_ROOT / "apps" / "frontend" / "dist" / "assets" / "index.js",
+        "secret-example-value",
+    )
+
+    assert rendered.endswith("contains forbidden secret-example-value")
+    assert "forbidden marker:" not in rendered
+    assert "studyvault-" not in rendered
+    assert "KEYCLOAK_" not in rendered
