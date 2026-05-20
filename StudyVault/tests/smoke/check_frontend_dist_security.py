@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
+from typing import Iterable
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -41,41 +42,41 @@ def _read_env_values() -> dict[str, str]:
     return values
 
 
-def _forbidden_markers() -> list[tuple[str, str]]:
+def _secret_example_values() -> list[str]:
     env_values = _read_env_values()
-    markers = [("secret-env-name", key) for key in SECRET_ENV_KEYS]
+    values: list[str] = []
     for key in SECRET_ENV_KEYS:
         value = env_values.get(key)
         if value and not value.startswith("${") and len(value) >= 8:
-            markers.append(("secret-example-value", value))
-    markers.extend(("internal-hostname", host) for host in FORBIDDEN_INTERNAL_HOSTS)
-    return markers
+            values.append(value)
+    return values
 
 
-def _render_failure(path: Path, category: str) -> str:
-    return f"{path.relative_to(PROJECT_ROOT)} contains forbidden {category}"
+def _has_any_marker(contents: str, markers: Iterable[str]) -> bool:
+    return any(marker in contents for marker in markers)
 
 
 def main() -> int:
     if not DIST_ROOT.exists():
-        print(f"dist directory not found: {DIST_ROOT}", file=sys.stderr)
+        print("frontend dist scan failed: dist directory not found", file=sys.stderr)
         return 1
 
     bundle_paths = sorted([
         *DIST_ROOT.rglob("*.html"),
         *DIST_ROOT.rglob("*.js"),
     ])
-    forbidden = _forbidden_markers()
-    failures: set[str] = set()
+    found_secret_env_name = False
+    found_secret_example_value = False
+    found_internal_hostname = False
 
     for path in bundle_paths:
         contents = path.read_text()
-        for category, marker in forbidden:
-            if marker in contents:
-                failures.add(_render_failure(path, category))
+        found_secret_env_name = found_secret_env_name or _has_any_marker(contents, SECRET_ENV_KEYS)
+        found_secret_example_value = found_secret_example_value or _has_any_marker(contents, _secret_example_values())
+        found_internal_hostname = found_internal_hostname or _has_any_marker(contents, FORBIDDEN_INTERNAL_HOSTS)
 
-    if failures:
-        print("\n".join(sorted(failures)), file=sys.stderr)
+    if found_secret_env_name or found_secret_example_value or found_internal_hostname:
+        print("frontend dist scan failed: forbidden content detected", file=sys.stderr)
         return 1
 
     print("frontend dist scan passed")

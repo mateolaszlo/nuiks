@@ -101,13 +101,10 @@ def test_frontend_source_uses_only_gateway_and_keycloak_relative_paths() -> None
     assert '"/realms/' in auth_source or "`/realms/" in auth_source
 
 
-def test_frontend_dist_security_scan_redacts_matched_markers_in_output() -> None:
-    rendered = check_frontend_dist_security._render_failure(
-        check_frontend_dist_security.PROJECT_ROOT / "apps" / "frontend" / "dist" / "assets" / "index.js",
-        "secret-example-value",
-    )
+def test_frontend_dist_security_scan_uses_constant_failure_messages() -> None:
+    source = Path(check_frontend_dist_security.__file__).read_text()
 
-    assert rendered.endswith("contains forbidden secret-example-value")
-    assert "forbidden marker:" not in rendered
-    assert "studyvault-" not in rendered
-    assert "KEYCLOAK_" not in rendered
+    assert "frontend dist scan failed: forbidden content detected" in source
+    assert "frontend dist scan failed: dist directory not found" in source
+    assert "forbidden marker:" not in source
+    assert "_render_failure" not in source
