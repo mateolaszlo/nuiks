@@ -11,6 +11,8 @@ python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 ```
 
+Edit direct Python dependencies in `requirements.in`, then regenerate the pinned `requirements.txt` install lockfile with `pip-compile --output-file requirements.txt requirements.in`.
+
 Frontend browser tests use the frontend package dependencies:
 
 ```bash
