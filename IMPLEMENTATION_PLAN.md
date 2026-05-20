@@ -1175,6 +1175,13 @@ Revision note: replaced hardcoded frontend account-console links with Keycloak-g
 - [x] Keep the existing public-token validation contract unchanged after the JWT library swap
 - [x] Re-run `pip-audit -r requirements.txt` locally and confirm the Python dependency scan passes
 
+### 6.15.8.3 Python lockfile baseline
+
+- [x] Add `requirements.in` as the human-edited Python dependency source
+- [x] Compile a pinned `requirements.txt` lockfile with `pip-compile`
+- [x] Keep CI, Dockerfiles, and local setup installing from pinned `requirements.txt`
+- [x] Document the `requirements.in` to `requirements.txt` regeneration workflow in local setup docs
+
 ### 6.15.9 Container and Compose hardening
 
 - [ ] Run application containers as non-root users where practical
