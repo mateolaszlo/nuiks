@@ -1168,6 +1168,13 @@ Revision note: replaced hardcoded frontend account-console links with Keycloak-g
 - [x] Audit frontend production dependencies in CI with `npm audit --omit=dev --audit-level=high`
 - [x] Extend smoke coverage for the dependency-scan workflow contract
 
+### 6.15.8.2 Python dependency audit remediation
+
+- [x] Upgrade `pytest` to a fixed version compatible with the current test stack
+- [x] Replace vulnerable JWT dependencies with a non-vulnerable JOSE/JWT library
+- [x] Keep the existing public-token validation contract unchanged after the JWT library swap
+- [x] Re-run `pip-audit -r requirements.txt` locally and confirm the Python dependency scan passes
+
 ### 6.15.9 Container and Compose hardening
 
 - [ ] Run application containers as non-root users where practical
