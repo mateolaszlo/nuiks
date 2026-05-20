@@ -1150,9 +1150,9 @@ Revision note: replaced hardcoded frontend account-console links with Keycloak-g
 
 ### 6.15.8 Dependency, image, and supply-chain hardening
 
-- [ ] Upgrade Vite and frontend dependencies to patched supported versions
-- [ ] Run `npm audit` or an equivalent frontend dependency scan in CI
-- [ ] Add Python dependency scanning with `pip-audit`, `uv audit`, or an equivalent tool
+- [x] Upgrade Vite and frontend dependencies to patched supported versions
+- [x] Run `npm audit` or an equivalent frontend dependency scan in CI
+- [x] Add Python dependency scanning with `pip-audit`, `uv audit`, or an equivalent tool
 - [ ] Pin Python dependencies through a lockfile or equivalent reproducible dependency mechanism
 - [ ] Scan Docker images for known vulnerabilities before release
 - [ ] Pin production Docker images to explicit patch versions or digests where practical
@@ -1160,6 +1160,13 @@ Revision note: replaced hardcoded frontend account-console links with Keycloak-g
 - [ ] Review GitHub Actions or CI workflows for unpinned third-party actions
 - [ ] Pin high-risk CI actions by SHA or trusted version tags
 - [ ] Add a release checklist item requiring dependency and image scans to pass
+
+### 6.15.8.1 Dependency audit CI baseline
+
+- [x] Add a dedicated CI dependency-scan gate after secret scanning and before pytest/full-test
+- [x] Audit Python dependencies in CI with `pip-audit -r requirements.txt`
+- [x] Audit frontend production dependencies in CI with `npm audit --omit=dev --audit-level=high`
+- [x] Extend smoke coverage for the dependency-scan workflow contract
 
 ### 6.15.9 Container and Compose hardening
 
