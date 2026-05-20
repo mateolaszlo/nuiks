@@ -22,6 +22,81 @@ SLOW_REQUEST_THRESHOLD_MS = 250.0
 SUPPRESSED_SUCCESS_PATHS = {"/health"}
 REQUEST_ID_MAX_LENGTH = 64
 REQUEST_ID_PATTERN = re.compile(r"^[A-Za-z0-9._-]+$")
+REDACTED = "[REDACTED]"
+SENSITIVE_FIELD_NAMES = {
+    "authorization",
+    "cookie",
+    "set-cookie",
+    "x-internal-token",
+    "password",
+    "temporary_password",
+    "reset_secret",
+    "reset_link",
+    "token",
+    "access_token",
+    "refresh_token",
+    "secret",
+    "database_url",
+    "mongodb_url",
+    "catalog_database_url",
+    "search_mongodb_url",
+    "activity_mongodb_url",
+}
+BEARER_TOKEN_PATTERN = re.compile(r"Bearer\s+[A-Za-z0-9._~+/=-]+", re.IGNORECASE)
+URL_CREDENTIALS_PATTERN = re.compile(r"([a-z][a-z0-9+.-]*://)([^:@/\s]+):([^@/\s]+)@", re.IGNORECASE)
+KEY_VALUE_SECRET_PATTERN = re.compile(
+    r"\b("
+    r"authorization|cookie|set-cookie|x-internal-token|"
+    r"password|temporary_password|reset_secret|reset_link|"
+    r"token|access_token|refresh_token|secret|"
+    r"database_url|mongodb_url|catalog_database_url|search_mongodb_url|activity_mongodb_url"
+    r")\b\s*[:=]\s*([^\s,;&\"]+)",
+    re.IGNORECASE,
+)
+def _redact_string(value: str) -> str:
+    redacted = BEARER_TOKEN_PATTERN.sub("Bearer [REDACTED]", value)
+    redacted = URL_CREDENTIALS_PATTERN.sub(r"\1[REDACTED]@", redacted)
+    return KEY_VALUE_SECRET_PATTERN.sub(lambda match: f"{match.group(1)}={REDACTED}", redacted)
+
+
+def _redact_value(value: Any) -> Any:
+    if isinstance(value, dict):
+        return {key: _redact_mapping_entry(key, nested) for key, nested in value.items()}
+    if isinstance(value, list):
+        return [_redact_value(item) for item in value]
+    if isinstance(value, tuple):
+        return tuple(_redact_value(item) for item in value)
+    if isinstance(value, set):
+        return {_redact_value(item) for item in value}
+    if isinstance(value, str):
+        return _redact_string(value)
+    return value
+
+
+def _redact_mapping_entry(key: Any, value: Any) -> Any:
+    if isinstance(key, str) and key.lower() in SENSITIVE_FIELD_NAMES:
+        return REDACTED
+    return _redact_value(value)
+
+
+def _redact_structlog_event(
+    _: Any,
+    __: str,
+    event_dict: dict[str, Any],
+) -> dict[str, Any]:
+    return {key: _redact_mapping_entry(key, value) for key, value in event_dict.items()}
+
+
+class RedactingJsonFormatter(JsonFormatter):
+    def add_fields(
+        self,
+        log_record: dict[str, Any],
+        record: logging.LogRecord,
+        message_dict: dict[str, Any],
+    ) -> None:
+        super().add_fields(log_record, record, message_dict)
+        for key, value in list(log_record.items()):
+            log_record[key] = _redact_mapping_entry(key, value)
 
 
 class ContextDefaultsFilter(logging.Filter):
@@ -40,7 +115,7 @@ def configure_logging(service_name: str) -> None:
     handler = logging.StreamHandler(sys.stdout)
     handler.addFilter(ContextDefaultsFilter())
     handler.setFormatter(
-        JsonFormatter(
+        RedactingJsonFormatter(
             "%(asctime)s %(levelname)s %(name)s %(message)s %(service)s %(request_id)s"
         )
     )
@@ -57,6 +132,7 @@ def configure_logging(service_name: str) -> None:
             structlog.contextvars.merge_contextvars,
             structlog.processors.add_log_level,
             structlog.processors.TimeStamper(fmt="iso"),
+            _redact_structlog_event,
             structlog.processors.JSONRenderer(),
         ],
         logger_factory=structlog.stdlib.LoggerFactory(),

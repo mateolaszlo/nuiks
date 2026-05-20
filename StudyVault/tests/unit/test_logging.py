@@ -48,6 +48,32 @@ def test_configure_logging_suppresses_httpx_info_noise() -> None:
     assert logging.getLogger("httpcore").level == logging.WARNING
 
 
+def test_configure_logging_redacts_sensitive_stdlib_fields() -> None:
+    configure_logging("catalog-service")
+    root_logger = logging.getLogger()
+    assert root_logger.handlers
+    stream = io.StringIO()
+    root_logger.handlers[0].stream = stream
+
+    logging.getLogger("test.logger").info(
+        "Authorization: Bearer top-secret-token database_url=postgresql://demo:secret@example.com/studyvault",
+        extra={
+            "authorization": "Bearer top-secret-token",
+            "nested": {
+                "temporary_password": "sv-secret-reset",
+                "reset_link": "https://example.com/reset?token=abc123",
+            },
+        },
+    )
+
+    payload = json.loads(stream.getvalue().strip())
+    assert payload["authorization"] == "[REDACTED]"
+    assert payload["nested"]["temporary_password"] == "[REDACTED]"
+    assert payload["nested"]["reset_link"] == "[REDACTED]"
+    assert "top-secret-token" not in payload["message"]
+    assert "demo:secret@" not in payload["message"]
+
+
 def test_sanitize_request_id_preserves_valid_value() -> None:
     assert logging_module.sanitize_request_id("req-123.test_value") == "req-123.test_value"
 
@@ -66,6 +92,45 @@ def _find_request_completed_payload(stream: io.StringIO) -> dict[str, str]:
                 pass
         payloads.append(payload)
     return next(payload for payload in payloads if payload.get("event_name") == "request_completed")
+
+
+def _find_event_payload(stream: io.StringIO, event_name: str) -> dict[str, str]:
+    payloads = []
+    for line in stream.getvalue().splitlines():
+        if not line.strip():
+            continue
+        payload = json.loads(line)
+        message = payload.get("message")
+        if isinstance(message, str) and message.startswith("{"):
+            try:
+                payload.update(json.loads(message))
+            except json.JSONDecodeError:
+                pass
+        payloads.append(payload)
+    return next(payload for payload in payloads if payload.get("event_name") == event_name)
+
+
+def test_structlog_redacts_sensitive_event_fields() -> None:
+    configure_logging("activity-service")
+    root_logger = logging.getLogger()
+    assert root_logger.handlers
+    stream = io.StringIO()
+    root_logger.handlers[0].stream = stream
+
+    logging_module.get_logger("test.logger").info(
+        "admin action",
+        event_name="admin_password_reset",
+        authorization="Bearer top-secret-token",
+        metadata={
+            "temporary_password": "sv-secret-reset",
+            "database_url": "postgresql://demo:secret@example.com/studyvault",
+        },
+    )
+
+    payload = _find_event_payload(stream, "admin_password_reset")
+    assert payload["authorization"] == "[REDACTED]"
+    assert payload["metadata"]["temporary_password"] == "[REDACTED]"
+    assert payload["metadata"]["database_url"] == "[REDACTED]"
 
 
 def test_request_logging_replaces_invalid_request_id_in_logs_and_response(monkeypatch) -> None:
@@ -194,3 +259,28 @@ def test_request_logging_marks_client_error_outcome(monkeypatch) -> None:
     payload = _find_request_completed_payload(stream)
     assert response.status_code == 404
     assert payload["request_outcome"] == "client_error"
+
+
+def test_request_failure_logs_redact_sensitive_exception_details() -> None:
+    configure_logging("gateway-service")
+    root_logger = logging.getLogger()
+    assert root_logger.handlers
+    stream = io.StringIO()
+    root_logger.handlers[0].stream = stream
+
+    logging_module.get_logger("test.logger").info(
+        "request failed",
+        event_name="request_failed",
+        event_category="request",
+        error=(
+            "Authorization: Bearer top-secret-token "
+            "temporary_password=sv-secret-reset "
+            "database_url=postgresql://demo:secret@example.com/studyvault"
+        ),
+    )
+
+    payload = _find_event_payload(stream, "request_failed")
+    assert "top-secret-token" not in payload["error"]
+    assert "sv-secret-reset" not in payload["error"]
+    assert "demo:secret@" not in payload["error"]
+    assert "[REDACTED]" in payload["error"]

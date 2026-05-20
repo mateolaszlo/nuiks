@@ -610,6 +610,12 @@ export default function App() {
   }, [currentView]);
 
   useEffect(() => {
+    if (!adminUser && passwordResetResult !== null) {
+      setPasswordResetResult(null);
+    }
+  }, [adminUser, passwordResetResult]);
+
+  useEffect(() => {
     if (!contextMenu) {
       return;
     }
@@ -708,6 +714,7 @@ export default function App() {
   }
 
   async function refreshAdminPanel() {
+    setPasswordResetResult(null);
     const results = await Promise.allSettled([
       api.listAdminUsers(),
       api.listAdminAudit(),
@@ -1867,6 +1874,7 @@ export default function App() {
   async function handlePasswordReset(userId: string) {
     try {
       setIsBusy(true);
+      setPasswordResetResult(null);
       setError(null);
       const result = await api.resetPassword(userId);
       setPasswordResetResult(result);
@@ -2926,7 +2934,15 @@ export default function App() {
                 {passwordResetResult ? (
                   <div className="notice-card">
                     Temporary password for <strong>{passwordResetResult.username}</strong>:{" "}
-                    <code>{passwordResetResult.temporary_password}</code>
+                    <code>{passwordResetResult.temporary_password}</code>{" "}
+                    <button
+                      className="secondary-button"
+                      type="button"
+                      onClick={() => setPasswordResetResult(null)}
+                      disabled={isBusy}
+                    >
+                      Dismiss
+                    </button>
                   </div>
                 ) : null}
                 {adminSectionErrors.users ? <div className="notice-card notice-card-warning">{adminSectionErrors.users}</div> : null}

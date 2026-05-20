@@ -1083,6 +1083,33 @@ test("admin action failures stay local to the users section", async ({ page }) =
   await expect(page.locator(".error-banner")).toHaveCount(0);
 });
 
+test("temporary password notice is shown once and can be dismissed", async ({ page }) => {
+  await page.route("**/api/v1/admin/users/*/reset-password", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        user_id: "user-1",
+        username: "demo",
+        temporary_password: "sv-one-time-reset",
+      }),
+    });
+  });
+
+  await openAdminWorkspace(page);
+  const usersSection = page.locator(".content-surface").filter({ has: page.getByRole("heading", { name: "Users" }) }).first();
+
+  await usersSection.getByRole("button", { name: "Reset Password" }).first().click();
+  const passwordNotice = usersSection.locator(".notice-card").filter({ hasText: "Temporary password for demo:" });
+  await expect(passwordNotice).toContainText("sv-one-time-reset");
+
+  await passwordNotice.getByRole("button", { name: "Dismiss" }).click();
+  await expect(passwordNotice).toHaveCount(0);
+
+  await usersSection.getByRole("button", { name: "Refresh" }).click();
+  await expect(usersSection.locator(".notice-card").filter({ hasText: "sv-one-time-reset" })).toHaveCount(0);
+});
+
 });
 
 test.describe("authenticated drive network and auth recovery", () => {

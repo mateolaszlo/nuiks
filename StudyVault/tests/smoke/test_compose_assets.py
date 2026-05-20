@@ -513,8 +513,8 @@ def test_gateway_browser_security_headers_are_configured() -> None:
     assert "map $studyvault_forwarded_proto $studyvault_hsts_header" in nginx_contents
     assert 'https "max-age=31536000; includeSubDomains";' in nginx_contents
     assert "add_header Strict-Transport-Security $studyvault_hsts_header always;" in nginx_contents
-    assert 'location ^~ /api/v1/admin/ {' in nginx_contents
-    assert 'add_header Cache-Control "no-store" always;' in nginx_contents
+    admin_location = 'location ^~ /api/v1/admin/ {\n      limit_req zone=studyvault_admin_rate burst=${STUDYVAULT_ADMIN_BURST} nodelay;\n      add_header Cache-Control "no-store" always;'
+    assert admin_location in nginx_contents
     assert '<script src="/silent-check-sso.js"></script>' in silent_sso_html
     assert "parent.postMessage(location.href, location.origin);" in silent_sso_script
     assert "parent.postMessage(location.href, location.origin);" not in silent_sso_html
