@@ -7,7 +7,9 @@ from typing import Annotated, Any
 import httpx
 from fastapi import Depends
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from jose import jwt
+from joserfc import jwt as joserfc_jwt
+from joserfc import jws
+from joserfc.jwk import KeySet
 from pydantic import BaseModel
 
 from .errors import api_error
@@ -19,6 +21,27 @@ security = HTTPBearer(auto_error=False)
 ALLOWED_JWT_ALGORITHMS = ("RS256",)
 DEFAULT_PUBLIC_TOKEN_AUDIENCE = "studyvault-frontend"
 logger = get_logger(__name__)
+
+
+class _JwtAdapter:
+    @staticmethod
+    def get_unverified_header(token: str) -> dict[str, Any]:
+        return dict(jws.extract_compact(token.encode()).protected)
+
+    @staticmethod
+    def decode(
+        token: str,
+        key: dict[str, Any],
+        *,
+        algorithms: list[str] | None = None,
+        options: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        del options
+        token_obj = joserfc_jwt.decode(token, KeySet.import_key_set({"keys": [key]}), algorithms=algorithms)
+        return dict(token_obj.claims)
+
+
+jwt = _JwtAdapter()
 
 
 class AuthSettings(BaseModel):

@@ -16,9 +16,19 @@ from studyvault_backend_common.auth import (
 from studyvault_backend_common.models import STUDYVAULT_ADMIN_ROLE
 
 
+TEST_RSA_JWK = {
+    "kid": "test-kid",
+    "alg": "RS256",
+    "kty": "RSA",
+    "use": "sig",
+    "n": "sXch4MtkCpaXVKfG3FjP4CJ6N39jHCzXrfADosFVJeFt3PcTJS3BM4tiTqcKoy0eZZ-j9RnBbTK1ZBOqVaki3P6KyHRxY_KSY3-b0JVpaz6RtWLpmjHtkobaN6D-kPfYZ7RUTpujISiFDUFxIr05o2N8S1Ry6j8TDIrS9KuX3sI5OGucs5cjox96D65gis6pZeRAEIJ5zsxFrqxbPjzvY4xXHzkwmo7aX6ixkmKuuNHYsYvwP82LPgAvFp8ZUBKbjDg7sWXBJgp7wa9u0edPFpKnz03Wx_wA0RduCMJLZ-HXXIQK5vCk1vZ1tcHTfb3e8DqRLVQjaxAg_P070nxsKw",
+    "e": "AQAB",
+}
+
+
 class FakeJwksCache:
     async def get(self, jwks_url: str) -> dict[str, Any]:
-        return {"keys": [{"kid": "test-kid", "alg": "RS256", "kty": "RSA"}]}
+        return {"keys": [TEST_RSA_JWK]}
 
 
 def test_resolve_public_token_audience_prefers_explicit_setting() -> None:

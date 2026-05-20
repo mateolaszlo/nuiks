@@ -18,6 +18,16 @@ from studyvault_backend_common.models import (
 from tests.conftest import load_service_module
 
 
+TEST_RSA_JWK = {
+    "kid": "test-kid",
+    "alg": "RS256",
+    "kty": "RSA",
+    "use": "sig",
+    "n": "sXch4MtkCpaXVKfG3FjP4CJ6N39jHCzXrfADosFVJeFt3PcTJS3BM4tiTqcKoy0eZZ-j9RnBbTK1ZBOqVaki3P6KyHRxY_KSY3-b0JVpaz6RtWLpmjHtkobaN6D-kPfYZ7RUTpujISiFDUFxIr05o2N8S1Ry6j8TDIrS9KuX3sI5OGucs5cjox96D65gis6pZeRAEIJ5zsxFrqxbPjzvY4xXHzkwmo7aX6ixkmKuuNHYsYvwP82LPgAvFp8ZUBKbjDg7sWXBJgp7wa9u0edPFpKnz03Wx_wA0RduCMJLZ-HXXIQK5vCk1vZ1tcHTfb3e8DqRLVQjaxAg_P070nxsKw",
+    "e": "AQAB",
+}
+
+
 def test_activity_returns_recent_events_for_user() -> None:
     module = load_service_module("activity")
     repository = module.InMemoryActivityRepository(
@@ -169,7 +179,7 @@ def test_admin_routes_return_users_audit_and_health(monkeypatch: pytest.MonkeyPa
 
     class FakeCache:
         async def get(self, _: str):
-            return {"keys": [{"kid": "test-kid", "alg": "RS256", "kty": "RSA"}]}
+            return {"keys": [TEST_RSA_JWK]}
 
     monkeypatch.setattr("studyvault_backend_common.auth.get_jwks_cache", lambda: FakeCache())
     monkeypatch.setattr(
@@ -281,7 +291,7 @@ def test_admin_audit_rejects_limit_above_max(monkeypatch: pytest.MonkeyPatch) ->
 
     class FakeCache:
         async def get(self, _: str):
-            return {"keys": [{"kid": "test-kid", "alg": "RS256", "kty": "RSA"}]}
+            return {"keys": [TEST_RSA_JWK]}
 
     monkeypatch.setattr("studyvault_backend_common.auth.get_jwks_cache", lambda: FakeCache())
     monkeypatch.setattr(
@@ -321,7 +331,7 @@ def test_admin_errors_rejects_limit_below_one(monkeypatch: pytest.MonkeyPatch) -
 
     class FakeCache:
         async def get(self, _: str):
-            return {"keys": [{"kid": "test-kid", "alg": "RS256", "kty": "RSA"}]}
+            return {"keys": [TEST_RSA_JWK]}
 
     monkeypatch.setattr("studyvault_backend_common.auth.get_jwks_cache", lambda: FakeCache())
     monkeypatch.setattr(
