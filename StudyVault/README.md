@@ -83,7 +83,7 @@ cp .env.example .env
 docker compose -f infra/docker/compose/docker-compose.yml up -d --build
 ```
 
-`requirements.in` is the human-edited dependency source. `requirements.txt` is the compiled lockfile used by local installs, CI, and Docker builds. When direct Python dependencies change, regenerate the lockfile with `pip-compile --output-file requirements.txt requirements.in`.
+`requirements.in` is the human-edited dependency source. `requirements.txt` is the compiled lockfile used by local installs, CI, and Docker builds. When direct Python dependencies change, regenerate the lockfile on Python 3.12 so it matches CI and Docker builds, for example with `python3.12 -m piptools compile --output-file requirements.txt requirements.in`. Compiling on older Python versions can mis-handle environment-marked transitive dependencies and break container builds.
 
 Use `.env.example` as the template for `.env` when starting the Docker Compose stack. Do not pass `.env.test` to `docker compose --env-file`; that file uses fake hosts such as `keycloak.test` and `catalog.test` for Python tests, not real container-to-container networking.
 

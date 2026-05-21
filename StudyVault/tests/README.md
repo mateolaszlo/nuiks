@@ -11,7 +11,7 @@ python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 ```
 
-Edit direct Python dependencies in `requirements.in`, then regenerate the pinned `requirements.txt` install lockfile with `pip-compile --output-file requirements.txt requirements.in`.
+Edit direct Python dependencies in `requirements.in`, then regenerate the pinned `requirements.txt` install lockfile on Python 3.12 with `python3.12 -m piptools compile --output-file requirements.txt requirements.in` so it stays aligned with CI and Docker.
 
 Frontend browser tests use the frontend package dependencies:
 

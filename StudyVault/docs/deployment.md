@@ -74,7 +74,7 @@ python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 ```
 
-Keep direct Python dependency edits in `requirements.in`. Regenerate the pinned `requirements.txt` lockfile with `pip-compile --output-file requirements.txt requirements.in` before rebuilding images or rerunning CI.
+Keep direct Python dependency edits in `requirements.in`. Regenerate the pinned `requirements.txt` lockfile on Python 3.12 with `python3.12 -m piptools compile --output-file requirements.txt requirements.in` before rebuilding images or rerunning CI so the lockfile matches the Python version used by Docker and CI.
 
 Create the deployment environment file:
 
