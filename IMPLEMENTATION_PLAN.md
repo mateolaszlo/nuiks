@@ -1192,6 +1192,13 @@ Revision note: replaced hardcoded frontend account-console links with Keycloak-g
 - [x] Add Dependabot coverage for the `github-actions` ecosystem at the repo root
 - [x] Document direct tool invocations for gitleaks and Trivy as the preferred baseline over new third-party actions
 
+### 6.15.8.6 Frontend runtime image hardening for Trivy
+
+- [x] Convert the frontend image to a multi-stage build so Node and frontend build tooling remain in the build stage only
+- [x] Serve the built SPA from a minimal non-Node runtime image on port `4173`
+- [x] Keep the existing Compose healthcheck and gateway upstream contract unchanged while removing Vite preview from the shipped image
+- [x] Tighten the Trivy CI invocation to vulnerability scanning only and suppress version-check noise without relaxing the severity gate
+
 ### 6.15.9.1 Local-only exposure baseline
 
 - [x] Change `.env.example` defaults so gateway, admin, and database ports bind to `127.0.0.1`
