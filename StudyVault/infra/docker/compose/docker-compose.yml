@@ -4,6 +4,8 @@ services:
       context: ../../..
       dockerfile: apps/frontend/Dockerfile
     environment:
+      STUDYVAULT_PUBLIC_BASE_URL: ${STUDYVAULT_PUBLIC_BASE_URL:-http://localhost:8080}
+      STUDYVAULT_FRONTEND_ALLOWED_HOSTS: ${STUDYVAULT_FRONTEND_ALLOWED_HOSTS:-}
       VITE_KEYCLOAK_REALM: studyvault
       VITE_KEYCLOAK_CLIENT_ID: studyvault-frontend
     depends_on:

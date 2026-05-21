@@ -569,20 +569,29 @@ def test_example_env_defaults_host_bindings_to_local_only() -> None:
     env_example = (project_root / ".env.example").read_text()
     readme = (project_root / "README.md").read_text()
     deployment_doc = (project_root / "docs" / "deployment.md").read_text()
+    vite_config = (project_root / "apps" / "frontend" / "vite.config.ts").read_text()
 
     assert "STUDYVAULT_GATEWAY_BIND_ADDRESS=127.0.0.1" in env_example
+    assert "STUDYVAULT_FRONTEND_ALLOWED_HOSTS=" in env_example
     assert "STUDYVAULT_ADMIN_BIND_ADDRESS=127.0.0.1" in env_example
     assert "STUDYVAULT_DB_BIND_ADDRESS=127.0.0.1" in env_example
     assert '"${STUDYVAULT_GATEWAY_BIND_ADDRESS:-0.0.0.0}:8080:80"' in compose_contents
+    assert 'STUDYVAULT_PUBLIC_BASE_URL: ${STUDYVAULT_PUBLIC_BASE_URL:-http://localhost:8080}' in compose_contents
+    assert 'STUDYVAULT_FRONTEND_ALLOWED_HOSTS: ${STUDYVAULT_FRONTEND_ALLOWED_HOSTS:-}' in compose_contents
     assert '"${STUDYVAULT_ADMIN_BIND_ADDRESS:-127.0.0.1}:8081:8080"' in compose_contents
     assert '"${STUDYVAULT_DB_BIND_ADDRESS:-127.0.0.1}:5432:5432"' in compose_contents
     assert '"${STUDYVAULT_DB_BIND_ADDRESS:-127.0.0.1}:27017:27017"' in compose_contents
+    assert "studyvault.dev" not in vite_config
+    assert "STUDYVAULT_PUBLIC_BASE_URL" in vite_config
+    assert "STUDYVAULT_FRONTEND_ALLOWED_HOSTS" in vite_config
     assert "gateway, admin tooling, and database ports on `127.0.0.1`" in readme
+    assert "STUDYVAULT_FRONTEND_ALLOWED_HOSTS" in readme
     assert "Keep `127.0.0.1` for the default local-only posture" in deployment_doc
     assert "Cloudflare Tunnel deployment" in readme
     assert "127.0.0.1:8080" in readme
     assert "Cloudflare Tunnel" in deployment_doc
     assert "cloudflared" in deployment_doc
+    assert "preview.allowedHosts" in deployment_doc
     assert "sudo ufw deny 8080/tcp" in deployment_doc
     assert "service target: `http://127.0.0.1:8080`" in deployment_doc
     assert "not part of the intended public ingress path" in deployment_doc
