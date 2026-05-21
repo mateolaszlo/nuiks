@@ -1212,8 +1212,15 @@ Revision note: replaced hardcoded frontend account-console links with Keycloak-g
 - [x] Define which logs are safe for local troubleshooting and which logs are sensitive
 - [x] Redact `Authorization`, `Cookie`, `Set-Cookie`, `X-Internal-Token`, password, token, secret, and database URL values from logs
 - [x] Ensure ELK or any log dashboard is not publicly exposed without authentication
-- [ ] Add basic security event logging for failed auth, denied admin access, internal-token failures, and rate-limit events
-- [ ] Ensure security event logs remain useful without recording raw secrets
+- [x] Add basic security event logging for failed auth, denied admin access, internal-token failures, and rate-limit events
+- [x] Ensure security event logs remain useful without recording raw secrets
+
+### 6.15.10.2 Basic security event logging baseline
+
+- [x] Keep `public_token_rejected` as the structured failed-auth event baseline for bearer-token validation failures
+- [x] Add `admin_access_denied` events for authenticated non-admin callers rejected from admin routes
+- [x] Add `internal_token_rejected` events through a shared internal-token dependency helper used by catalog, search, activity, and file services
+- [x] Document and smoke-test nginx JSON `429` gateway access logs as the first rate-limit event baseline
 
 ### 6.15.10.1 Observability exposure and log-safety baseline
 
