@@ -39,6 +39,16 @@ class AdminService:
     @staticmethod
     def require_admin(user: AuthenticatedUser) -> None:
         if not user.is_admin:
+            logger.warning(
+                "admin access denied",
+                event_name="admin_access_denied",
+                event_category="security",
+                actor_user_id=user.subject,
+                actor_username=user.username,
+                actor_email=user.email,
+                required_role=STUDYVAULT_ADMIN_ROLE,
+                status="rejected",
+            )
             raise api_error(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Admin access required",

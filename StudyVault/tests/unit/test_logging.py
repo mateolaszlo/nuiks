@@ -1,13 +1,18 @@
 import io
 import json
 import logging
+import asyncio
 from uuid import UUID
 
+import pytest
 from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 
 import studyvault_backend_common.logging as logging_module
+from studyvault_backend_common.auth import build_internal_token_dependency
 from studyvault_backend_common.logging import configure_logging, request_id_ctx, should_log_request
+from studyvault_backend_common.models import AuthenticatedUser
+from tests.conftest import load_service_module
 
 
 def test_configure_logging_injects_default_context_for_stdlib_logs() -> None:
@@ -284,3 +289,55 @@ def test_request_failure_logs_redact_sensitive_exception_details() -> None:
     assert "sv-secret-reset" not in payload["error"]
     assert "demo:secret@" not in payload["error"]
     assert "[REDACTED]" in payload["error"]
+
+
+def test_internal_token_rejection_logs_structured_security_event() -> None:
+    configure_logging("catalog-service")
+    root_logger = logging.getLogger()
+    assert root_logger.handlers
+    stream = io.StringIO()
+    root_logger.handlers[0].stream = stream
+    dependency = build_internal_token_dependency(
+        expected_token="internal-test-token",
+        service_name="catalog-service",
+        route_label="/internal/catalog/*",
+    )
+
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(dependency(x_internal_token="wrong-token"))
+
+    assert exc.value.status_code == 403
+    payload = _find_event_payload(stream, "internal_token_rejected")
+    assert payload["event_category"] == "security"
+    assert payload["service_name"] == "catalog-service"
+    assert payload["route_label"] == "/internal/catalog/*"
+    assert payload["token_present"] is True
+    assert "wrong-token" not in stream.getvalue()
+
+
+def test_admin_access_denied_logs_structured_security_event() -> None:
+    configure_logging("activity-service")
+    root_logger = logging.getLogger()
+    assert root_logger.handlers
+    stream = io.StringIO()
+    root_logger.handlers[0].stream = stream
+    module = load_service_module("activity", module_name="app.services.admin")
+
+    with pytest.raises(HTTPException) as exc:
+        module.AdminService.require_admin(
+            AuthenticatedUser(
+                subject="user-1",
+                email="demo@example.com",
+                username="demo",
+                roles=["user"],
+                token="Bearer top-secret-token",
+            )
+        )
+
+    assert exc.value.status_code == 403
+    payload = _find_event_payload(stream, "admin_access_denied")
+    assert payload["event_category"] == "security"
+    assert payload["actor_user_id"] == "user-1"
+    assert payload["actor_username"] == "demo"
+    assert payload["required_role"] == "studyvault_admin"
+    assert "top-secret-token" not in stream.getvalue()

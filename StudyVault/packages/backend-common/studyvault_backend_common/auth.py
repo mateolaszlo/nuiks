@@ -5,7 +5,7 @@ from functools import lru_cache
 from typing import Annotated, Any
 
 import httpx
-from fastapi import Depends
+from fastapi import Depends, HTTPException, Header, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from joserfc import jwt as joserfc_jwt
 from joserfc import jws
@@ -125,6 +125,23 @@ def _log_public_token_rejection(
         audience=audience,
         authorized_party=authorized_party,
         token_kid=token_kid,
+        status="rejected",
+    )
+
+
+def _log_internal_token_rejection(
+    *,
+    service_name: str,
+    route_label: str,
+    token_present: bool,
+) -> None:
+    logger.warning(
+        "internal token rejected",
+        event_name="internal_token_rejected",
+        event_category="security",
+        service_name=service_name,
+        route_label=route_label,
+        token_present=token_present,
         status="rejected",
     )
 
@@ -276,3 +293,23 @@ def build_auth_dependency(settings_provider: Callable[[], AuthSettings]) -> Call
 
 
 AuthenticatedUserDependency = Annotated[AuthenticatedUser, Depends]
+
+
+def build_internal_token_dependency(
+    *,
+    expected_token: str,
+    service_name: str,
+    route_label: str,
+) -> Callable[..., Awaitable[None]]:
+    async def dependency(
+        x_internal_token: Annotated[str | None, Header()] = None,
+    ) -> None:
+        if x_internal_token != expected_token:
+            _log_internal_token_rejection(
+                service_name=service_name,
+                route_label=route_label,
+                token_present=bool(x_internal_token),
+            )
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Invalid internal token")
+
+    return dependency

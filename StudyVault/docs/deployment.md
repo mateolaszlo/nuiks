@@ -365,6 +365,7 @@ curl http://127.0.0.1:9200/_cluster/health
 ```
 
 These observability endpoints are meant for local troubleshooting only. Even with the existing application log redaction, Kibana dashboards and Elasticsearch documents still expose operational metadata, so they should not be made publicly reachable.
+Gateway rate-limit events currently surface through nginx JSON access logs on stdout. When investigating throttling, look for `gateway` log entries with `status_code` `429` rather than expecting a separate application-side event stream.
 
 ## Optional Troubleshooting Exposure Mode
 

@@ -526,12 +526,16 @@ def test_gateway_rate_limiting_is_configured_for_abuse_prone_routes() -> None:
     render_script = (project_root / "infra" / "nginx" / "render-nginx.sh").read_text()
     compose_contents = (project_root / "infra" / "docker" / "compose" / "docker-compose.yml").read_text()
     env_example = (project_root / ".env.example").read_text()
+    security_doc = (project_root / "docs" / "security.md").read_text()
+    deployment_doc = (project_root / "docs" / "deployment.md").read_text()
 
     assert "limit_req_zone $binary_remote_addr zone=studyvault_auth_rate:10m rate=${STUDYVAULT_AUTH_RATE};" in nginx_contents
     assert "limit_req_zone $binary_remote_addr zone=studyvault_auth_nav_rate:10m rate=${STUDYVAULT_AUTH_NAV_RATE};" in nginx_contents
     assert "limit_req_zone $binary_remote_addr zone=studyvault_upload_rate:10m rate=${STUDYVAULT_UPLOAD_RATE};" in nginx_contents
     assert "limit_req_zone $binary_remote_addr zone=studyvault_search_rate:10m rate=${STUDYVAULT_SEARCH_RATE};" in nginx_contents
     assert "limit_req_zone $binary_remote_addr zone=studyvault_admin_rate:10m rate=${STUDYVAULT_ADMIN_RATE};" in nginx_contents
+    assert "log_format json_analytics" in nginx_contents
+    assert "access_log /dev/stdout json_analytics;" in nginx_contents
     assert "limit_req_status 429;" in nginx_contents
     assert "location = /realms/studyvault/protocol/openid-connect/auth {" in nginx_contents
     assert "limit_req zone=studyvault_auth_nav_rate burst=${STUDYVAULT_AUTH_NAV_BURST} nodelay;" in nginx_contents
@@ -553,6 +557,8 @@ def test_gateway_rate_limiting_is_configured_for_abuse_prone_routes() -> None:
     assert "STUDYVAULT_ADMIN_BURST: ${STUDYVAULT_ADMIN_BURST:-30}" in compose_contents
     assert "STUDYVAULT_AUTH_RATE=360r/m" in env_example
     assert "STUDYVAULT_AUTH_BURST=90" in env_example
+    assert "status_code: 429" in security_doc
+    assert "status_code` `429" in deployment_doc
     assert "STUDYVAULT_AUTH_NAV_RATE=480r/m" in env_example
     assert "STUDYVAULT_AUTH_NAV_BURST=180" in env_example
     assert "STUDYVAULT_UPLOAD_RATE=50r/m" in env_example

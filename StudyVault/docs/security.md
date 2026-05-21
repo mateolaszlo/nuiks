@@ -45,3 +45,5 @@ Sensitive values must stay redacted in logs and must not be copied into tickets,
 - database URLs or any credential-bearing connection strings
 
 Kibana, Elasticsearch, and Logstash are local troubleshooting surfaces. Keep them bound to `127.0.0.1` unless you are in a short-lived debugging session, and do not expose log dashboards publicly.
+
+Gateway rate-limit events currently appear through nginx JSON access logs. Treat `status_code: 429` entries from the `gateway` service as the baseline security signal for throttled auth, upload, search, and admin routes.

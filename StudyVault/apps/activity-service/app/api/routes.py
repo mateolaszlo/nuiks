@@ -1,10 +1,10 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
+from fastapi import APIRouter, Depends, Query, status
 from fastapi.responses import JSONResponse
 from fastapi_versioning import version
 
-from studyvault_backend_common.auth import AuthSettings, build_auth_dependency
+from studyvault_backend_common.auth import AuthSettings, build_auth_dependency, build_internal_token_dependency
 from studyvault_backend_common.errors import StudyVaultErrorResponse, StudyVaultHTTPException, build_error_response
 from studyvault_backend_common.models import (
     ActivityRecord,
@@ -261,10 +261,11 @@ def build_public_router(service: ActivityService, admin_service: AdminService) -
 def build_internal_router(service: ActivityService) -> APIRouter:
     router = APIRouter()
     settings = get_settings()
-
-    async def require_internal_token(x_internal_token: str | None = Header(default=None)) -> None:
-        if x_internal_token != settings.internal_token:
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Invalid internal token")
+    require_internal_token = build_internal_token_dependency(
+        expected_token=settings.internal_token,
+        service_name="activity-service",
+        route_label="/internal/activity/events",
+    )
 
     @router.post(
         "/internal/activity/events",

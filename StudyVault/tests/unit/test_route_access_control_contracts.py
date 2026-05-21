@@ -1,10 +1,14 @@
 from __future__ import annotations
 
 import asyncio
+import io
+import json
+import logging
 from typing import Any
 
 import pytest
 from fastapi import HTTPException
+import studyvault_backend_common.logging as logging_module
 
 from tests.conftest import load_service_module
 
@@ -61,6 +65,22 @@ def _configure_wrong_audience_claims(monkeypatch: pytest.MonkeyPatch) -> None:
         "studyvault_backend_common.auth.jwt.get_unverified_header",
         lambda token: {"kid": "test-kid", "alg": "RS256"},
     )
+
+
+def _capture_log_payloads(stream: io.StringIO) -> list[dict[str, Any]]:
+    payloads: list[dict[str, Any]] = []
+    for line in stream.getvalue().splitlines():
+        if not line.strip():
+            continue
+        payload = json.loads(line)
+        message = payload.get("message")
+        if isinstance(message, str) and message.startswith("{"):
+            try:
+                payload.update(json.loads(message))
+            except json.JSONDecodeError:
+                pass
+        payloads.append(payload)
+    return payloads
     monkeypatch.setattr(
         "studyvault_backend_common.auth.jwt.decode",
         lambda *args, **kwargs: {
@@ -141,12 +161,29 @@ def test_internal_route_dependencies_reject_browser_bearer_only_requests(
 def test_internal_route_dependencies_reject_wrong_internal_tokens(
     service_name: str,
 ) -> None:
+    service_labels = {
+        "catalog": "catalog-service",
+        "search": "search-service",
+        "activity": "activity-service",
+        "file": "file-service",
+    }
+    stream = io.StringIO()
+    logging_module.configure_logging(service_labels[service_name])
+    root_logger = logging.getLogger()
+    assert root_logger.handlers
+    root_logger.handlers[0].stream = stream
     dependency = _get_internal_token_dependency(service_name)
 
     with pytest.raises(HTTPException) as exc:
         asyncio.run(dependency(x_internal_token="wrong-token"))
 
     assert exc.value.status_code == 403
+    payloads = _capture_log_payloads(stream)
+    rejection = next(payload for payload in payloads if payload.get("event_name") == "internal_token_rejected")
+    assert rejection["event_category"] == "security"
+    assert rejection["service_name"] == service_labels[service_name]
+    assert rejection["status"] == "rejected"
+    assert "wrong-token" not in stream.getvalue()
 
 
 def test_admin_routes_require_bearer_token_before_role_checks(monkeypatch: pytest.MonkeyPatch) -> None:

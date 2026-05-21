@@ -1,10 +1,10 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Query, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 from fastapi_versioning import version
 
-from studyvault_backend_common.auth import AuthSettings, build_auth_dependency
+from studyvault_backend_common.auth import AuthSettings, build_auth_dependency, build_internal_token_dependency
 from studyvault_backend_common.errors import StudyVaultErrorResponse, StudyVaultHTTPException, build_error_response
 from studyvault_backend_common.models import (
     AuthenticatedUser,
@@ -249,10 +249,11 @@ def build_public_router(service: FileService) -> APIRouter:
 def build_internal_router(service: FileService) -> APIRouter:
     router = APIRouter()
     settings = get_settings()
-
-    async def require_internal_token(x_internal_token: str | None = Header(default=None)) -> None:
-        if x_internal_token != settings.internal_token:
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Invalid internal token")
+    require_internal_token = build_internal_token_dependency(
+        expected_token=settings.internal_token,
+        service_name="file-service",
+        route_label="/internal/files/*",
+    )
 
     @router.delete(
         "/internal/files/{file_id}/hard-delete",
