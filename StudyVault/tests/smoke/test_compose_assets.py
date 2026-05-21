@@ -668,6 +668,7 @@ def test_compose_healthchecks_stay_container_local() -> None:
 def test_ci_workflow_runs_gitleaks_before_heavier_jobs() -> None:
     repo_root = Path(__file__).resolve().parents[3]
     workflow = (repo_root / ".github" / "workflows" / "studyvault-ci.yml").read_text()
+    deployment_doc = (repo_root / "StudyVault" / "docs" / "deployment.md").read_text()
 
     assert "permissions:" in workflow
     assert "contents: read" in workflow
@@ -685,7 +686,19 @@ def test_ci_workflow_runs_gitleaks_before_heavier_jobs() -> None:
     assert ".venv/bin/pip install pip-audit" in workflow
     assert ".venv/bin/pip-audit -r requirements.txt" in workflow
     assert "npm audit --omit=dev --audit-level=high" in workflow
-    assert "needs:\n      - secret-scan\n      - dependency-scan" in workflow
+    assert "image-scan:" in workflow
+    assert "docker compose --profile local-minio --env-file .env.example" in workflow
+    assert (
+        "build frontend catalog-service search-service activity-service file-service purge-worker storage-usage-worker"
+        in workflow
+    )
+    assert 'for service in frontend catalog-service search-service activity-service file-service purge-worker storage-usage-worker; do' in workflow
+    assert 'docker compose --profile local-minio --env-file .env.example -f infra/docker/compose/docker-compose.yml images -q "$service"' in workflow
+    assert "aquasec/trivy:0.67.2" in workflow
+    assert "image --severity HIGH,CRITICAL --ignore-unfixed" in workflow
+    assert "needs:\n      - secret-scan\n      - dependency-scan\n      - image-scan" in workflow
+    assert "Before any release or main-branch promotion, require both CI dependency scans and CI Docker image scans to pass." in deployment_doc
+    assert "StudyVault treats `pip-audit`, `npm audit --omit=dev --audit-level=high`, and the Trivy scan of repo-built Compose images as mandatory release gates" in deployment_doc
 
 
 def test_python_dependency_lockfile_contract_is_pinned() -> None:

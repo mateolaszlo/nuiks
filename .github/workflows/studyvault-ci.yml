@@ -91,12 +91,42 @@ jobs:
         working-directory: StudyVault/apps/frontend
         run: npm audit --omit=dev --audit-level=high
 
+  image-scan:
+    runs-on: ubuntu-latest
+    needs: dependency-scan
+    defaults:
+      run:
+        working-directory: StudyVault
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Build repo-owned images for scanning
+        run: >
+          docker compose --profile local-minio --env-file .env.example
+          -f infra/docker/compose/docker-compose.yml
+          build frontend catalog-service search-service activity-service file-service purge-worker storage-usage-worker
+
+      - name: Run Trivy image scan
+        run: |
+          for service in frontend catalog-service search-service activity-service file-service purge-worker storage-usage-worker; do
+            image_id="$(docker compose --profile local-minio --env-file .env.example -f infra/docker/compose/docker-compose.yml images -q "$service")"
+            if [ -z "$image_id" ]; then
+              echo "Missing built image for $service" >&2
+              exit 1
+            fi
+            docker run --rm \
+              -v /var/run/docker.sock:/var/run/docker.sock \
+              aquasec/trivy:0.67.2 \
+              image --severity HIGH,CRITICAL --ignore-unfixed "$image_id"
+          done
+
   pytest:
     if: github.event_name == 'push' && github.ref == 'refs/heads/testing'
     runs-on: ubuntu-latest
     needs:
       - secret-scan
       - dependency-scan
+      - image-scan
     defaults:
       run:
         working-directory: StudyVault
@@ -124,6 +154,7 @@ jobs:
     needs:
       - secret-scan
       - dependency-scan
+      - image-scan
     defaults:
       run:
         working-directory: StudyVault

@@ -76,6 +76,8 @@ python3 -m venv .venv
 
 Keep direct Python dependency edits in `requirements.in`. Regenerate the pinned `requirements.txt` lockfile on Python 3.12 with `python3.12 -m piptools compile --output-file requirements.txt requirements.in` before rebuilding images or rerunning CI so the lockfile matches the Python version used by Docker and CI.
 
+Before any release or main-branch promotion, require both CI dependency scans and CI Docker image scans to pass. StudyVault treats `pip-audit`, `npm audit --omit=dev --audit-level=high`, and the Trivy scan of repo-built Compose images as mandatory release gates rather than optional advisory checks.
+
 Create the deployment environment file:
 
 ```bash
