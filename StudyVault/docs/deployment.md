@@ -249,7 +249,7 @@ docker compose -f infra/docker/compose/docker-compose.yml up -d --build
 Other devices on the same network should browse to `http://192.168.1.50:8080`. Keep Kibana, MinIO, Elasticsearch, PostgreSQL, and MongoDB on `127.0.0.1` unless you are actively debugging. The gateway remains the only intended ingress in this LAN setup.
 If you are using dedicated external MinIO, the MinIO host itself stays outside this Compose stack; only `file-service` needs network reachability to its S3 API port.
 
-## Public Deployment on a Linux VM Behind Cloudflare
+## Public Deployment on a Linux VM Behind Cloudflare Tunnel
 
 Assume one public Linux VM and one DNS name such as `studyvault.example.com`.
 
@@ -270,7 +270,7 @@ Set `.env` for the public hostname:
 
 ```dotenv
 STUDYVAULT_PUBLIC_BASE_URL=https://studyvault.example.com
-STUDYVAULT_GATEWAY_BIND_ADDRESS=0.0.0.0
+STUDYVAULT_GATEWAY_BIND_ADDRESS=127.0.0.1
 STUDYVAULT_ADMIN_BIND_ADDRESS=127.0.0.1
 STUDYVAULT_DB_BIND_ADDRESS=127.0.0.1
 KEYCLOAK_DB_USER=keycloak
@@ -283,37 +283,30 @@ STUDYVAULT_ADMIN_BURST=30
 
 Change `KEYCLOAK_DB_PASSWORD`, `KC_BOOTSTRAP_ADMIN_PASSWORD`, `KEYCLOAK_ADMIN_PASSWORD`, and `STUDYVAULT_INTERNAL_TOKEN` before exposing the stack outside your own machine.
 
-### 2. Open Only the Ports You Need
+### 2. Keep UFW Closed for Port 8080
 
-The minimum public port is `8080` on the VM because nginx inside the Compose stack listens there on the host. Keep every other mapped service on `127.0.0.1`; they are not part of the intended public ingress path.
+In this deployment model, the nginx gateway stays bound to `127.0.0.1:8080`. `cloudflared` on the VM connects to that local origin port and carries traffic to Cloudflare. Port `8080` does not need to be reachable from the internet, and UFW should keep it closed. Keep every other mapped service on `127.0.0.1`; they are not part of the intended public ingress path.
 
-To securely restrict access so that only Cloudflare can reach the application, use UFW to whitelist Cloudflare's IP ranges alongside your SSH port:
+Leave only SSH open in UFW:
 
 ```bash
 # Allow SSH access
 sudo ufw allow 22/tcp
 
-# Allow Cloudflare IPv4 ranges to port 8080
-for ip in $(curl -s https://www.cloudflare.com/ips-v4); do sudo ufw allow from $ip to any port 8080 proto tcp; done
-
-# Allow Cloudflare IPv6 ranges to port 8080
-for ip in $(curl -s https://www.cloudflare.com/ips-v6); do sudo ufw allow from $ip to any port 8080 proto tcp; done
-
-# Then deny all other access to port 8080
-sudo ufw deny 8080
+# Keep the origin port closed to inbound internet traffic
+sudo ufw deny 8080/tcp
 
 sudo ufw enable
 sudo ufw status
 ```
 
-### 3. Configure Cloudflare
+### 3. Configure Cloudflare Tunnel
 
-Create or update the DNS record:
+Create a Cloudflare Tunnel that targets the local gateway origin:
 
-- type: `A`
-- name: the host you want, for example `studyvault`
-- content: the VM public IPv4 address
-- proxy status: proxied
+- public hostname: the host you want, for example `studyvault.example.com`
+- service target: `http://127.0.0.1:8080`
+- tunnel agent: `cloudflared` running on the VM or the host that can reach the Compose stack
 
 Use these Cloudflare settings:
 
@@ -321,7 +314,7 @@ Use these Cloudflare settings:
 - Always Use HTTPS: enabled
 - Automatic HTTPS Rewrites: enabled
 
-StudyVault does not terminate TLS on the VM itself. Cloudflare provides the browser-facing HTTPS layer and forwards traffic to the origin on port `8080`. The nginx config must preserve the browser-facing HTTPS scheme from Cloudflare headers rather than trusting the origin hop alone, otherwise Keycloak can reject login with `ssl_required`.
+StudyVault does not terminate TLS on the VM itself. Cloudflare provides the browser-facing HTTPS layer and the tunnel forwards traffic to the local origin on `127.0.0.1:8080`. The nginx config must preserve the browser-facing HTTPS scheme from Cloudflare headers rather than trusting the origin hop alone, otherwise Keycloak can reject login with `ssl_required`.
 
 The nginx gateway also restores the real client IP from `CF-Connecting-IP`, but only when the request source matches the checked-in Cloudflare proxy CIDRs in `infra/nginx/cloudflare-realip.conf`. This keeps nginx rate limits keyed to the browser client instead of the Cloudflare edge IP while still rejecting spoofed client-IP headers from untrusted direct origin traffic.
 
@@ -330,6 +323,8 @@ If uploads or other same-origin API calls show a browser warning such as `Conten
 StudyVault now keeps a stricter default CSP for frontend routes and a separate looser CSP only for proxied Keycloak pages that still require inline script/style allowances. The silent SSO helper page no longer needs an inline script exception because it loads a same-origin helper script from `/silent-check-sso.js`. The frontend routes still allow inline styles because `keycloak-js` injects hidden silent-SSO and session-check iframes with inline `display:none` styling before login.
 
 Browser-extension console noise such as `moz-extension://... postMessage` mismatches is external to StudyVault. Treat it separately from real same-origin CSP violations on the public hostname.
+
+Because the tunnel agent reaches the origin locally, do not test the public deployment by opening `http://<public-ip>:8080`. The intended path is the Cloudflare-backed `https://` hostname, while VM-local checks should use `http://127.0.0.1:8080`.
 
 ### 4. Start the Stack
 

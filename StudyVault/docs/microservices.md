@@ -18,7 +18,7 @@ High-level flow:
 ### User-facing flow
 
 - `frontend` serves the React/Vite application.
-- `gateway` is the public entrypoint on port `8080`.
+- `gateway` is the intended browser ingress and usually listens on host port `8080`, often through a localhost-bound origin such as `127.0.0.1:8080` behind Cloudflare Tunnel.
 - `keycloak` handles login, registration, and account management.
 - Public API requests are routed by `gateway` to:
   - `file-service`
@@ -80,7 +80,8 @@ Key environment:
 - `STUDYVAULT_ADMIN_RATE`
 
 Exposure:
-- public port `8080`
+- intended ingress on host port `8080`
+- commonly kept on `127.0.0.1:8080` when an external tunnel or reverse proxy terminates public access
 
 Routes handled:
 - `/` -> frontend

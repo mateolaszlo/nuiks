@@ -18,7 +18,7 @@ Before any non-local deployment, set `KEYCLOAK_DB_PASSWORD`, `KC_BOOTSTRAP_ADMIN
 - admins can list users, enable or disable accounts, grant or revoke the `studyvault_admin` role, reset passwords, inspect audit events, review service health, and see recent errors
 
 Public API routes exposed through the gateway are versioned under `/api/v1/...`.
-The gateway on host port `8080` is the only intended ingress. Every other mapped host port is for localhost-only admin or troubleshooting access unless you explicitly widen the bind addresses.
+The gateway is the only intended ingress. In the default local setup and the documented Cloudflare Tunnel deployment, it stays bound to `127.0.0.1:8080`. Every other mapped host port is for localhost-only admin or troubleshooting access unless you explicitly widen the bind addresses.
 
 ## Default Stack
 
@@ -88,7 +88,7 @@ docker compose -f infra/docker/compose/docker-compose.yml up -d --build
 
 Use `.env.example` as the template for `.env` when starting the Docker Compose stack. Do not pass `.env.test` to `docker compose --env-file`; that file uses fake hosts such as `keycloak.test` and `catalog.test` for Python tests, not real container-to-container networking.
 
-The default `.env.example` bind addresses keep the gateway, admin tooling, and database ports on `127.0.0.1`. Override them only when you intentionally need LAN or internet reachability.
+The default `.env.example` bind addresses keep the gateway, admin tooling, and database ports on `127.0.0.1`. In the documented Cloudflare Tunnel deployment, keep the gateway on `127.0.0.1:8080` and leave UFW closed for inbound `8080`; `cloudflared` connects to that local port and publishes the public hostname through Cloudflare.
 
 For ordinary upgrades, prefer restarting in place:
 
