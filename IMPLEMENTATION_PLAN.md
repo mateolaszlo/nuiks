@@ -1204,8 +1204,13 @@ Revision note: replaced hardcoded frontend account-console links with Keycloak-g
 - [x] Avoid exposing database, Mongo, MinIO, and internal service ports publicly in production
 - [x] Keep only nginx or the intended ingress publicly reachable
 - [x] Keep development-only port mappings clearly marked as local-only
-- [ ] Confirm Compose health checks do not require weakening public host validation
+- [x] Confirm Compose health checks do not require weakening public host validation
 - [ ] Confirm backup/export volumes do not include secrets unless encrypted and intentionally retained
+
+### 6.15.9.3 Healthcheck localhost-compatibility baseline
+
+- [x] Add smoke coverage proving Compose healthchecks stay container-local
+- [x] Document that `STUDYVAULT_PUBLIC_BASE_URL` and Cloudflare Tunnel do not require healthcheck changes
 
 ### 6.15.10 Logging, monitoring, and sensitive-data handling
 
