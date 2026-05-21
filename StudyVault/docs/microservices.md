@@ -388,13 +388,13 @@ The following ports are bound on the Docker host for local access, administratio
 
 Defined persistent volumes:
 
-- `postgres-data`
-- `mongodb-data`
-- `minio-data`
-- `elasticsearch-data`
-- `keycloak-import-data`
+- `postgres-data`: durable sensitive relational state for Keycloak and StudyVault catalog metadata
+- `mongodb-data`: operationally sensitive document state for search and activity continuity
+- `minio-data`: sensitive user-content state for the optional local object-storage profile
+- `elasticsearch-data`: sensitive operational observability state for logs, metrics, and derived usage views
+- `keycloak-import-data`: rendered Keycloak bootstrap/import helper state, not a durable source-of-truth backup target
 
-Their purpose is to keep service state across container restarts.
+Only retain or copy these volumes intentionally. Durable business state, observability state, and bootstrap helper state should not be treated as equally safe to export or keep unencrypted.
 
 ### Compose profiles
 

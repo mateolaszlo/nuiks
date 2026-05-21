@@ -209,6 +209,18 @@ python3 infra/scripts/normalize_kibana_export.py
 
 The raw `export.ndjson` is only an intermediate export artifact. Bootstrap imports `infra/kibana/studyvault-observability.ndjson`, and data views remain repo-managed by `bootstrap_kibana.py`.
 
+Persistent volume and export retention rules:
+
+- `postgres-data` contains Keycloak relational state and StudyVault catalog metadata. Treat it as durable sensitive backup state.
+- `mongodb-data` contains search and activity state. Treat it as operationally sensitive backup state when history continuity matters.
+- `minio-data` contains local file bytes when `local-minio` is enabled. Treat it as sensitive user-content state.
+- `elasticsearch-data` contains logs, metrics, and derived storage views. Treat it as sensitive operational data rather than casual long-term retention.
+- `keycloak-import-data` contains rendered realm-import/bootstrap support files. Treat it as helper state, not a durable source-of-truth backup target.
+
+Retain or copy these volumes only intentionally. If a retained copy includes sensitive or operational data, do not keep it casually or unencrypted.
+
+Treat `infra/kibana/export.ndjson` as a raw intermediate export artifact only. Treat `infra/kibana/studyvault-observability.ndjson` as the normalized repo-safe bootstrap bundle. Raw exports or ad hoc dashboard dumps are not a backup strategy for secrets or business data.
+
 Open these URLs on the same machine:
 
 - app and Keycloak-proxied login: `http://localhost:8080`

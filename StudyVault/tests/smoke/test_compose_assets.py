@@ -713,6 +713,32 @@ def test_ci_workflow_runs_gitleaks_before_heavier_jobs() -> None:
     assert "require an explicit review before introducing any new third-party `uses:` action into the workflow" in security_doc
 
 
+def test_docs_classify_persistent_volume_and_export_retention() -> None:
+    project_root = Path(__file__).resolve().parents[2]
+    deployment_doc = (project_root / "docs" / "deployment.md").read_text()
+    microservices_doc = (project_root / "docs" / "microservices.md").read_text()
+
+    for volume_name in [
+        "postgres-data",
+        "mongodb-data",
+        "minio-data",
+        "elasticsearch-data",
+        "keycloak-import-data",
+    ]:
+        assert volume_name in deployment_doc
+        assert volume_name in microservices_doc
+
+    assert "Treat it as sensitive operational data rather than casual long-term retention." in deployment_doc
+    assert "rendered realm-import/bootstrap support files" in deployment_doc
+    assert "not a durable source-of-truth backup target" in deployment_doc
+    assert "sensitive operational observability state for logs, metrics, and derived usage views" in microservices_doc
+    assert "rendered Keycloak bootstrap/import helper state, not a durable source-of-truth backup target" in microservices_doc
+    assert "infra/kibana/export.ndjson" in deployment_doc
+    assert "raw intermediate export artifact" in deployment_doc
+    assert "infra/kibana/studyvault-observability.ndjson" in deployment_doc
+    assert "normalized repo-safe bootstrap bundle" in deployment_doc
+
+
 def test_python_dependency_lockfile_contract_is_pinned() -> None:
     project_root = Path(__file__).resolve().parents[2]
     requirements_in = (project_root / "requirements.in").read_text()
