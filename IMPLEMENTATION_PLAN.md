@@ -1153,7 +1153,7 @@ Revision note: replaced hardcoded frontend account-console links with Keycloak-g
 - [x] Upgrade Vite and frontend dependencies to patched supported versions
 - [x] Run `npm audit` or an equivalent frontend dependency scan in CI
 - [x] Add Python dependency scanning with `pip-audit`, `uv audit`, or an equivalent tool
-- [ ] Pin Python dependencies through a lockfile or equivalent reproducible dependency mechanism
+- [x] Pin Python dependencies through a lockfile or equivalent reproducible dependency mechanism
 - [ ] Scan Docker images for known vulnerabilities before release
 - [ ] Pin production Docker images to explicit patch versions or digests where practical
 - [ ] Keep local development images flexible only where it materially improves development speed
@@ -1182,6 +1182,12 @@ Revision note: replaced hardcoded frontend account-console links with Keycloak-g
 - [x] Keep CI, Dockerfiles, and local setup installing from pinned `requirements.txt`
 - [x] Document the `requirements.in` to `requirements.txt` regeneration workflow in local setup docs
 
+### 6.15.9.1 Local-only exposure baseline
+
+- [x] Change `.env.example` defaults so gateway, admin, and database ports bind to `127.0.0.1`
+- [x] Document LAN and public deployment as explicit opt-in bind-address overrides
+- [x] Add smoke coverage for the localhost-only bind-address contract
+
 ### 6.15.9 Container and Compose hardening
 
 - [ ] Run application containers as non-root users where practical
@@ -1189,9 +1195,9 @@ Revision note: replaced hardcoded frontend account-console links with Keycloak-g
 - [ ] Add explicit writable temp/cache mounts only where needed
 - [ ] Add `cap_drop: ["ALL"]` where service functionality allows it
 - [ ] Add `security_opt: ["no-new-privileges:true"]` where compatible
-- [ ] Avoid exposing database, Mongo, MinIO, and internal service ports publicly in production
+- [x] Avoid exposing database, Mongo, MinIO, and internal service ports publicly in production
 - [ ] Keep only nginx or the intended ingress publicly reachable
-- [ ] Keep development-only port mappings clearly marked as local-only
+- [x] Keep development-only port mappings clearly marked as local-only
 - [ ] Confirm Compose health checks do not require weakening public host validation
 - [ ] Confirm backup/export volumes do not include secrets unless encrypted and intentionally retained
 
