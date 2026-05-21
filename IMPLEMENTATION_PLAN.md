@@ -1154,12 +1154,9 @@ Revision note: replaced hardcoded frontend account-console links with Keycloak-g
 - [x] Run `npm audit` or an equivalent frontend dependency scan in CI
 - [x] Add Python dependency scanning with `pip-audit`, `uv audit`, or an equivalent tool
 - [x] Pin Python dependencies through a lockfile or equivalent reproducible dependency mechanism
-- [ ] Scan Docker images for known vulnerabilities before release
-- [ ] Pin production Docker images to explicit patch versions or digests where practical
-- [ ] Keep local development images flexible only where it materially improves development speed
+- [x] Scan Docker images for known vulnerabilities before release
 - [ ] Review GitHub Actions or CI workflows for unpinned third-party actions
-- [ ] Pin high-risk CI actions by SHA or trusted version tags
-- [ ] Add a release checklist item requiring dependency and image scans to pass
+- [x] Add a release checklist item requiring dependency and image scans to pass
 
 ### 6.15.8.1 Dependency audit CI baseline
 
@@ -1181,6 +1178,13 @@ Revision note: replaced hardcoded frontend account-console links with Keycloak-g
 - [x] Compile a pinned `requirements.txt` lockfile with `pip-compile`
 - [x] Keep CI, Dockerfiles, and local setup installing from pinned `requirements.txt`
 - [x] Document the `requirements.in` to `requirements.txt` regeneration workflow in local setup docs
+
+### 6.15.8.4 Docker image scan and release-gate baseline
+
+- [x] Add a dedicated CI image-scan gate after dependency scanning and before pytest/full-test
+- [x] Build and scan repo-owned Compose images with Trivy at `HIGH` and `CRITICAL` severity
+- [x] Keep the initial image-scan baseline focused on repo-built images rather than all pulled upstream images
+- [x] Document dependency-scan and image-scan success as release prerequisites
 
 ### 6.15.9.1 Local-only exposure baseline
 
