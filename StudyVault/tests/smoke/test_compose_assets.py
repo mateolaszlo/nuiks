@@ -694,8 +694,9 @@ def test_ci_workflow_runs_gitleaks_before_heavier_jobs() -> None:
         "build frontend catalog-service search-service activity-service file-service purge-worker storage-usage-worker"
         in workflow
     )
-    assert 'for service in frontend catalog-service search-service activity-service file-service purge-worker storage-usage-worker; do' in workflow
-    assert 'docker compose --profile local-minio --env-file .env.example -f infra/docker/compose/docker-compose.yml images -q "$service"' in workflow
+    assert "compose-frontend compose-catalog-service compose-search-service compose-activity-service compose-file-service compose-purge-worker compose-storage-usage-worker" in workflow
+    assert "config --images | grep -Fxq" in workflow
+    assert 'docker compose --profile local-minio --env-file .env.example -f infra/docker/compose/docker-compose.yml images -q "$service"' not in workflow
     assert "aquasec/trivy:0.67.2" in workflow
     assert "image --severity HIGH,CRITICAL --ignore-unfixed" in workflow
     assert "needs:\n      - secret-scan\n      - dependency-scan\n      - image-scan" in workflow
