@@ -1209,8 +1209,14 @@ Revision note: replaced hardcoded frontend account-console links with Keycloak-g
 
 ### 6.15.10 Logging, monitoring, and sensitive-data handling
 
-- [ ] Define which logs are safe for local troubleshooting and which logs are sensitive
-- [ ] Redact `Authorization`, `Cookie`, `Set-Cookie`, `X-Internal-Token`, password, token, secret, and database URL values from logs
-- [ ] Ensure ELK or any log dashboard is not publicly exposed without authentication
+- [x] Define which logs are safe for local troubleshooting and which logs are sensitive
+- [x] Redact `Authorization`, `Cookie`, `Set-Cookie`, `X-Internal-Token`, password, token, secret, and database URL values from logs
+- [x] Ensure ELK or any log dashboard is not publicly exposed without authentication
 - [ ] Add basic security event logging for failed auth, denied admin access, internal-token failures, and rate-limit events
 - [ ] Ensure security event logs remain useful without recording raw secrets
+
+### 6.15.10.1 Observability exposure and log-safety baseline
+
+- [x] Document safe local troubleshooting log fields versus sensitive log fields
+- [x] Document localhost-only observability exposure for Kibana, Elasticsearch, and Logstash
+- [x] Extend smoke coverage for log-safety and local-only observability contracts
