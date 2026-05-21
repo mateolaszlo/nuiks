@@ -1188,6 +1188,12 @@ Revision note: replaced hardcoded frontend account-console links with Keycloak-g
 - [x] Document LAN and public deployment as explicit opt-in bind-address overrides
 - [x] Add smoke coverage for the localhost-only bind-address contract
 
+### 6.15.9.2 Intended-ingress-only exposure contract
+
+- [x] Document the gateway on host port `8080` as the only intended ingress
+- [x] Keep helper ports described as localhost-only admin/debug access
+- [x] Add smoke coverage for the intended-ingress wording contract
+
 ### 6.15.9 Container and Compose hardening
 
 - [ ] Run application containers as non-root users where practical
@@ -1196,7 +1202,7 @@ Revision note: replaced hardcoded frontend account-console links with Keycloak-g
 - [ ] Add `cap_drop: ["ALL"]` where service functionality allows it
 - [ ] Add `security_opt: ["no-new-privileges:true"]` where compatible
 - [x] Avoid exposing database, Mongo, MinIO, and internal service ports publicly in production
-- [ ] Keep only nginx or the intended ingress publicly reachable
+- [x] Keep only nginx or the intended ingress publicly reachable
 - [x] Keep development-only port mappings clearly marked as local-only
 - [ ] Confirm Compose health checks do not require weakening public host validation
 - [ ] Confirm backup/export volumes do not include secrets unless encrypted and intentionally retained
