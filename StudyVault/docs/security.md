@@ -23,3 +23,25 @@ Before any shared, staged, or internet-exposed deployment, replace these default
 - `FILE_S3_SECRET_KEY`
 
 Treat any committed value for database URLs with embedded passwords, Keycloak admin credentials, MinIO secrets, private keys, or `STUDYVAULT_INTERNAL_TOKEN` as a secret leak and rotate it immediately.
+
+## Log safety
+
+Safe local troubleshooting logs include request and event metadata such as:
+
+- service name and request id
+- request path, route template, method, status, and duration
+- host header, client IP, forwarded-for source, and user agent
+- non-secret structured event names and operational status fields
+
+Sensitive values must stay redacted in logs and must not be copied into tickets, dashboards, or screenshots:
+
+- `Authorization`
+- `Cookie`
+- `Set-Cookie`
+- `X-Internal-Token`
+- passwords and temporary passwords
+- reset links and reset secrets
+- bearer tokens or other token values
+- database URLs or any credential-bearing connection strings
+
+Kibana, Elasticsearch, and Logstash are local troubleshooting surfaces. Keep them bound to `127.0.0.1` unless you are in a short-lived debugging session, and do not expose log dashboards publicly.

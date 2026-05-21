@@ -610,6 +610,8 @@ def test_postgres_initdb_uses_env_driven_keycloak_db_credentials() -> None:
 def test_security_doc_covers_local_env_secret_handling() -> None:
     project_root = Path(__file__).resolve().parents[2]
     security_doc = (project_root / "docs" / "security.md").read_text()
+    compose_contents = (project_root / "infra" / "docker" / "compose" / "docker-compose.yml").read_text()
+    deployment_doc = (project_root / "docs" / "deployment.md").read_text()
 
     assert ".env.example" in security_doc
     assert ".env" in security_doc
@@ -617,6 +619,19 @@ def test_security_doc_covers_local_env_secret_handling() -> None:
     assert "must not be passed to `docker compose --env-file`" in security_doc
     assert "must not be committed" in security_doc or "Do not commit" in security_doc
     assert "STUDYVAULT_INTERNAL_TOKEN" in security_doc
+    assert "Safe local troubleshooting logs include request and event metadata" in security_doc
+    assert "`Authorization`" in security_doc
+    assert "`Cookie`" in security_doc
+    assert "`Set-Cookie`" in security_doc
+    assert "`X-Internal-Token`" in security_doc
+    assert "database URLs or any credential-bearing connection strings" in security_doc
+    assert "Kibana, Elasticsearch, and Logstash are local troubleshooting surfaces" in security_doc
+    assert '"${STUDYVAULT_ADMIN_BIND_ADDRESS:-127.0.0.1}:5601:5601"' in compose_contents
+    assert '"${STUDYVAULT_ADMIN_BIND_ADDRESS:-127.0.0.1}:9200:9200"' in compose_contents
+    assert '"${STUDYVAULT_ADMIN_BIND_ADDRESS:-127.0.0.1}:12201:12201/udp"' in compose_contents
+    assert "These observability endpoints are meant for local troubleshooting only." in deployment_doc
+    assert "should not be made publicly reachable" in deployment_doc
+    assert "Kibana, Elasticsearch, Logstash GELF, or MinIO helper ports" in deployment_doc
 
 
 def test_ci_workflow_runs_gitleaks_before_heavier_jobs() -> None:

@@ -364,6 +364,8 @@ curl http://127.0.0.1:5601/api/status
 curl http://127.0.0.1:9200/_cluster/health
 ```
 
+These observability endpoints are meant for local troubleshooting only. Even with the existing application log redaction, Kibana dashboards and Elasticsearch documents still expose operational metadata, so they should not be made publicly reachable.
+
 ## Optional Troubleshooting Exposure Mode
 
 If you need temporary remote access to Kibana, MinIO, or Elasticsearch, set:
@@ -379,7 +381,7 @@ docker compose -f infra/docker/compose/docker-compose.yml down
 docker compose -f infra/docker/compose/docker-compose.yml up -d
 ```
 
-When you finish debugging, set `STUDYVAULT_ADMIN_BIND_ADDRESS` back to `127.0.0.1` and restart again. Do not leave those helper ports internet-exposed longer than necessary.
+When you finish debugging, set `STUDYVAULT_ADMIN_BIND_ADDRESS` back to `127.0.0.1` and restart again. Do not leave Kibana, Elasticsearch, Logstash GELF, or MinIO helper ports internet-exposed longer than necessary.
 
 ## Day-2 Operations
 
