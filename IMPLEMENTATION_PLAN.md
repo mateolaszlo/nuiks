@@ -1215,12 +1215,19 @@ Revision note: replaced hardcoded frontend account-console links with Keycloak-g
 - [x] Keep only nginx or the intended ingress publicly reachable
 - [x] Keep development-only port mappings clearly marked as local-only
 - [x] Confirm Compose health checks do not require weakening public host validation
-- [ ] Confirm backup/export volumes do not include secrets unless encrypted and intentionally retained
+- [x] Confirm backup/export volumes do not include secrets unless encrypted and intentionally retained
 
 ### 6.15.9.3 Healthcheck localhost-compatibility baseline
 
 - [x] Add smoke coverage proving Compose healthchecks stay container-local
 - [x] Document that `STUDYVAULT_PUBLIC_BASE_URL` and Cloudflare Tunnel do not require healthcheck changes
+
+### 6.15.9.4 Backup and export retention baseline
+
+- [x] Classify persistent Compose volumes by durable state, observability state, and bootstrap-helper state
+- [x] Document `infra/kibana/export.ndjson` as a raw intermediate artifact rather than a retained backup target
+- [x] Document `infra/kibana/studyvault-observability.ndjson` as the normalized repo-safe bootstrap bundle
+- [x] Add smoke coverage for the volume and export retention contract
 
 ### 6.15.10 Logging, monitoring, and sensitive-data handling
 
