@@ -108,6 +108,7 @@ When external object storage is used, persistent Keycloak and catalog backups be
 
 StudyVault renders the Keycloak realm import from `infra/keycloak/studyvault-realm.template.json` through the `keycloak-realm-render` helper service before Keycloak starts. That means the login redirect URIs follow `STUDYVAULT_PUBLIC_BASE_URL` automatically. You do not need to hand-edit the Keycloak JSON for each deployment.
 The frontend Vite preview or dev host validation also follows `STUDYVAULT_PUBLIC_BASE_URL`. If Vite blocks a browser request with a message about adding a hostname to `preview.allowedHosts`, first confirm `STUDYVAULT_PUBLIC_BASE_URL` matches the real browser hostname. Use `STUDYVAULT_FRONTEND_ALLOWED_HOSTS` only for extra aliases or temporary tunnel hostnames.
+Compose health checks are intentionally container-local. They probe `127.0.0.1`, `localhost`, local TCP sockets, or native database readiness commands inside each container, so changing `STUDYVAULT_PUBLIC_BASE_URL` or keeping the gateway bound to `127.0.0.1:8080` for Cloudflare Tunnel does not require weakening public host validation.
 
 Keycloak now uses a dedicated PostgreSQL role created from `KEYCLOAK_DB_USER` and `KEYCLOAK_DB_PASSWORD`. Leave the username at `keycloak` unless you have a reason to change it, but set a non-default database password before any VM or shared-host deployment. The same values are consumed by both the Postgres init script and the Keycloak container, so they must stay in sync.
 

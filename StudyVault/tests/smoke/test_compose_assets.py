@@ -640,6 +640,31 @@ def test_security_doc_covers_local_env_secret_handling() -> None:
     assert "Kibana, Elasticsearch, Logstash GELF, or MinIO helper ports" in deployment_doc
 
 
+def test_compose_healthchecks_stay_container_local() -> None:
+    project_root = Path(__file__).resolve().parents[2]
+    compose_contents = (project_root / "infra" / "docker" / "compose" / "docker-compose.yml").read_text()
+    deployment_doc = (project_root / "docs" / "deployment.md").read_text()
+    healthcheck_lines = [line.strip() for line in compose_contents.splitlines() if "test:" in line]
+
+    assert 'wget -q -O - http://127.0.0.1:4173/' in compose_contents
+    assert 'wget -q -O - http://127.0.0.1/' in compose_contents
+    assert "pg_isready -U studyvault -d studyvault" in compose_contents
+    assert "mongosh --quiet --eval 'db.adminCommand({ ping: 1 })'" in compose_contents
+    assert "curl -fsS http://127.0.0.1:9000/minio/health/live" in compose_contents
+    assert "exec 3<>/dev/tcp/127.0.0.1/8080" in compose_contents
+    assert 'Host: localhost' in compose_contents
+    assert "urllib.request.urlopen('http://localhost:8000/health')" in compose_contents
+    assert "curl -fsS http://127.0.0.1:9200/_cluster/health" in compose_contents
+    assert "exec 3<>/dev/tcp/127.0.0.1/5000" in compose_contents
+    assert "exec 3<>/dev/tcp/127.0.0.1/5601" in compose_contents
+    assert "curl -fsS http://127.0.0.1:5066/" in compose_contents
+    assert all("STUDYVAULT_PUBLIC_BASE_URL" not in line for line in healthcheck_lines)
+    assert all("STUDYVAULT_GATEWAY_BIND_ADDRESS" not in line for line in healthcheck_lines)
+    assert "studyvault.example.com" not in compose_contents
+    assert "Compose health checks are intentionally container-local." in deployment_doc
+    assert "does not require weakening public host validation" in deployment_doc
+
+
 def test_ci_workflow_runs_gitleaks_before_heavier_jobs() -> None:
     repo_root = Path(__file__).resolve().parents[3]
     workflow = (repo_root / ".github" / "workflows" / "studyvault-ci.yml").read_text()
