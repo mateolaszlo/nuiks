@@ -579,6 +579,9 @@ def test_example_env_defaults_host_bindings_to_local_only() -> None:
     assert '"${STUDYVAULT_DB_BIND_ADDRESS:-127.0.0.1}:27017:27017"' in compose_contents
     assert "gateway, admin tooling, and database ports on `127.0.0.1`" in readme
     assert "Keep `127.0.0.1` for the default local-only posture" in deployment_doc
+    assert "The gateway on host port `8080` is the only intended ingress." in readme
+    assert "the only intended ingress" in deployment_doc
+    assert "not part of the intended public ingress path" in deployment_doc
 
 
 def test_postgres_initdb_uses_env_driven_keycloak_db_credentials() -> None:

@@ -9,7 +9,7 @@ The same Docker Compose file drives both modes. The difference is the public bas
 
 ## What This Stack Exposes
 
-By default, the gateway is reachable on port `8080` and everything else stays host-local:
+By default, the gateway on port `8080` is the only intended ingress and everything else stays host-local for admin or debugging access:
 
 - public app entrypoint: `http://<host>:8080`
 - raw Keycloak container: `http://127.0.0.1:8081`
@@ -246,7 +246,7 @@ docker compose -f infra/docker/compose/docker-compose.yml down
 docker compose -f infra/docker/compose/docker-compose.yml up -d --build
 ```
 
-Other devices on the same network should browse to `http://192.168.1.50:8080`. Keep Kibana, MinIO, Elasticsearch, PostgreSQL, and MongoDB on `127.0.0.1` unless you are actively debugging.
+Other devices on the same network should browse to `http://192.168.1.50:8080`. Keep Kibana, MinIO, Elasticsearch, PostgreSQL, and MongoDB on `127.0.0.1` unless you are actively debugging. The gateway remains the only intended ingress in this LAN setup.
 If you are using dedicated external MinIO, the MinIO host itself stays outside this Compose stack; only `file-service` needs network reachability to its S3 API port.
 
 ## Public Deployment on a Linux VM Behind Cloudflare
@@ -285,7 +285,7 @@ Change `KEYCLOAK_DB_PASSWORD`, `KC_BOOTSTRAP_ADMIN_PASSWORD`, `KEYCLOAK_ADMIN_PA
 
 ### 2. Open Only the Ports You Need
 
-The minimum public port is `8080` on the VM because nginx inside the Compose stack listens there on the host. Keep every other mapped service on `127.0.0.1`. 
+The minimum public port is `8080` on the VM because nginx inside the Compose stack listens there on the host. Keep every other mapped service on `127.0.0.1`; they are not part of the intended public ingress path.
 
 To securely restrict access so that only Cloudflare can reach the application, use UFW to whitelist Cloudflare's IP ranges alongside your SSH port:
 

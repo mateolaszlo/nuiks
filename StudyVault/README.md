@@ -18,15 +18,16 @@ Before any non-local deployment, set `KEYCLOAK_DB_PASSWORD`, `KC_BOOTSTRAP_ADMIN
 - admins can list users, enable or disable accounts, grant or revoke the `studyvault_admin` role, reset passwords, inspect audit events, review service health, and see recent errors
 
 Public API routes exposed through the gateway are versioned under `/api/v1/...`.
+The gateway on host port `8080` is the only intended ingress. Every other mapped host port is for localhost-only admin or troubleshooting access unless you explicitly widen the bind addresses.
 
 ## Default Stack
 
 - app and auth gateway: `http://localhost:8080`
-- raw Keycloak container: `http://localhost:8081`
-- Kibana: `http://localhost:5601`
-- Elasticsearch: `http://localhost:9200`
-- PostgreSQL: `localhost:5432`
-- MongoDB: `localhost:27017`
+- raw Keycloak container: `http://127.0.0.1:8081`
+- Kibana: `http://127.0.0.1:5601`
+- Elasticsearch: `http://127.0.0.1:9200`
+- PostgreSQL: `127.0.0.1:5432`
+- MongoDB: `127.0.0.1:27017`
 
 By default, `file-service` expects an external S3-compatible endpoint from `.env` through `FILE_S3_ENDPOINT`, `FILE_S3_ACCESS_KEY`, `FILE_S3_SECRET_KEY`, `FILE_S3_BUCKET`, and `FILE_S3_REGION`. The configured bucket must already exist and be accessible to those credentials.
 
