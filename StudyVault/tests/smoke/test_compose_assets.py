@@ -563,6 +563,24 @@ def test_gateway_rate_limiting_is_configured_for_abuse_prone_routes() -> None:
     assert "STUDYVAULT_ADMIN_BURST=50" in env_example
 
 
+def test_example_env_defaults_host_bindings_to_local_only() -> None:
+    project_root = Path(__file__).resolve().parents[2]
+    compose_contents = (project_root / "infra" / "docker" / "compose" / "docker-compose.yml").read_text()
+    env_example = (project_root / ".env.example").read_text()
+    readme = (project_root / "README.md").read_text()
+    deployment_doc = (project_root / "docs" / "deployment.md").read_text()
+
+    assert "STUDYVAULT_GATEWAY_BIND_ADDRESS=127.0.0.1" in env_example
+    assert "STUDYVAULT_ADMIN_BIND_ADDRESS=127.0.0.1" in env_example
+    assert "STUDYVAULT_DB_BIND_ADDRESS=127.0.0.1" in env_example
+    assert '"${STUDYVAULT_GATEWAY_BIND_ADDRESS:-0.0.0.0}:8080:80"' in compose_contents
+    assert '"${STUDYVAULT_ADMIN_BIND_ADDRESS:-127.0.0.1}:8081:8080"' in compose_contents
+    assert '"${STUDYVAULT_DB_BIND_ADDRESS:-127.0.0.1}:5432:5432"' in compose_contents
+    assert '"${STUDYVAULT_DB_BIND_ADDRESS:-127.0.0.1}:27017:27017"' in compose_contents
+    assert "gateway, admin tooling, and database ports on `127.0.0.1`" in readme
+    assert "Keep `127.0.0.1` for the default local-only posture" in deployment_doc
+
+
 def test_postgres_initdb_uses_env_driven_keycloak_db_credentials() -> None:
     project_root = Path(__file__).resolve().parents[2]
     init_script = project_root / "infra" / "postgres" / "initdb" / "01-create-keycloak-db.sh"

@@ -87,6 +87,8 @@ docker compose -f infra/docker/compose/docker-compose.yml up -d --build
 
 Use `.env.example` as the template for `.env` when starting the Docker Compose stack. Do not pass `.env.test` to `docker compose --env-file`; that file uses fake hosts such as `keycloak.test` and `catalog.test` for Python tests, not real container-to-container networking.
 
+The default `.env.example` bind addresses keep the gateway, admin tooling, and database ports on `127.0.0.1`. Override them only when you intentionally need LAN or internet reachability.
+
 For ordinary upgrades, prefer restarting in place:
 
 ```bash

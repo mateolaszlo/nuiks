@@ -87,7 +87,7 @@ cp .env.example .env
 Edit `.env` before starting the stack.
 
 - `STUDYVAULT_PUBLIC_BASE_URL` is the externally visible app URL. For local use it stays `http://localhost:8080`. For LAN use it becomes something like `http://192.168.1.50:8080`. For Cloudflare use it becomes something like `https://studyvault.example.com`.
-- `STUDYVAULT_GATEWAY_BIND_ADDRESS` controls whether the main gateway listens only on localhost or on all interfaces. Keep `0.0.0.0` when other devices must reach the app.
+- `STUDYVAULT_GATEWAY_BIND_ADDRESS` controls whether the main gateway listens only on localhost or on all interfaces. Keep `127.0.0.1` for the default local-only posture, and switch to `0.0.0.0` only when other devices or an external ingress must reach the app.
 - `STUDYVAULT_AUTH_RATE` and `STUDYVAULT_AUTH_BURST` control nginx throttling for Keycloak login traffic. The `.env.example` defaults are intentionally relaxed for local development and Playwright runs; tighten them for any shared or internet-exposed deployment.
 - `STUDYVAULT_AUTH_NAV_RATE` and `STUDYVAULT_AUTH_NAV_BURST` control a separate nginx throttle for browser navigation through Keycloak's authorization endpoint. Keep these higher than the token/login limits so native account-console redirects do not trip `429` during normal use.
 - `STUDYVAULT_UPLOAD_RATE` and `STUDYVAULT_UPLOAD_BURST` control nginx throttling for file-upload requests.
@@ -119,7 +119,7 @@ Leave `.env` close to the defaults:
 
 ```dotenv
 STUDYVAULT_PUBLIC_BASE_URL=http://localhost:8080
-STUDYVAULT_GATEWAY_BIND_ADDRESS=0.0.0.0
+STUDYVAULT_GATEWAY_BIND_ADDRESS=127.0.0.1
 STUDYVAULT_ADMIN_BIND_ADDRESS=127.0.0.1
 STUDYVAULT_DB_BIND_ADDRESS=127.0.0.1
 STUDYVAULT_AUTH_RATE=120r/m
