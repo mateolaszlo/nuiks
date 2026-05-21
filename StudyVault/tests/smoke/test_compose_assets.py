@@ -669,6 +669,8 @@ def test_ci_workflow_runs_gitleaks_before_heavier_jobs() -> None:
     repo_root = Path(__file__).resolve().parents[3]
     workflow = (repo_root / ".github" / "workflows" / "studyvault-ci.yml").read_text()
     deployment_doc = (repo_root / "StudyVault" / "docs" / "deployment.md").read_text()
+    security_doc = (repo_root / "StudyVault" / "docs" / "security.md").read_text()
+    dependabot_config = (repo_root / ".github" / "dependabot.yml").read_text()
 
     assert "permissions:" in workflow
     assert "contents: read" in workflow
@@ -697,8 +699,18 @@ def test_ci_workflow_runs_gitleaks_before_heavier_jobs() -> None:
     assert "aquasec/trivy:0.67.2" in workflow
     assert "image --severity HIGH,CRITICAL --ignore-unfixed" in workflow
     assert "needs:\n      - secret-scan\n      - dependency-scan\n      - image-scan" in workflow
+    assert "aquasecurity/trivy-action" not in workflow
+    assert "github/codeql-action" not in workflow
+    assert "uses: actions/" in workflow
     assert "Before any release or main-branch promotion, require both CI dependency scans and CI Docker image scans to pass." in deployment_doc
     assert "StudyVault treats `pip-audit`, `npm audit --omit=dev --audit-level=high`, and the Trivy scan of repo-built Compose images as mandatory release gates" in deployment_doc
+    assert 'package-ecosystem: "github-actions"' in dependabot_config
+    assert 'directory: "/"' in dependabot_config
+    assert 'interval: "weekly"' in dependabot_config
+    assert 'open-pull-requests-limit: 5' in dependabot_config
+    assert "StudyVault CI currently uses only first-party GitHub-maintained actions" in security_doc
+    assert "Secret scanning and image scanning run through reviewed direct tool invocations instead of adding extra third-party GitHub Actions" in security_doc
+    assert "require an explicit review before introducing any new third-party `uses:` action into the workflow" in security_doc
 
 
 def test_python_dependency_lockfile_contract_is_pinned() -> None:
