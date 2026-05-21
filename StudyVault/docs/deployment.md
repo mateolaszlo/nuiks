@@ -87,6 +87,7 @@ cp .env.example .env
 Edit `.env` before starting the stack.
 
 - `STUDYVAULT_PUBLIC_BASE_URL` is the externally visible app URL. For local use it stays `http://localhost:8080`. For LAN use it becomes something like `http://192.168.1.50:8080`. For Cloudflare use it becomes something like `https://studyvault.example.com`.
+- `STUDYVAULT_FRONTEND_ALLOWED_HOSTS` is an optional comma-separated list of extra hostnames for Vite dev or preview mode. The main allowed host is derived automatically from `STUDYVAULT_PUBLIC_BASE_URL`.
 - `STUDYVAULT_GATEWAY_BIND_ADDRESS` controls whether the main gateway listens only on localhost or on all interfaces. Keep `127.0.0.1` for the default local-only posture, and switch to `0.0.0.0` only when other devices or an external ingress must reach the app.
 - `STUDYVAULT_AUTH_RATE` and `STUDYVAULT_AUTH_BURST` control nginx throttling for Keycloak login traffic. The `.env.example` defaults are intentionally relaxed for local development and Playwright runs; tighten them for any shared or internet-exposed deployment.
 - `STUDYVAULT_AUTH_NAV_RATE` and `STUDYVAULT_AUTH_NAV_BURST` control a separate nginx throttle for browser navigation through Keycloak's authorization endpoint. Keep these higher than the token/login limits so native account-console redirects do not trip `429` during normal use.
@@ -106,6 +107,7 @@ When external object storage is used, persistent Keycloak and catalog backups be
 - the external object-storage bucket
 
 StudyVault renders the Keycloak realm import from `infra/keycloak/studyvault-realm.template.json` through the `keycloak-realm-render` helper service before Keycloak starts. That means the login redirect URIs follow `STUDYVAULT_PUBLIC_BASE_URL` automatically. You do not need to hand-edit the Keycloak JSON for each deployment.
+The frontend Vite preview or dev host validation also follows `STUDYVAULT_PUBLIC_BASE_URL`. If Vite blocks a browser request with a message about adding a hostname to `preview.allowedHosts`, first confirm `STUDYVAULT_PUBLIC_BASE_URL` matches the real browser hostname. Use `STUDYVAULT_FRONTEND_ALLOWED_HOSTS` only for extra aliases or temporary tunnel hostnames.
 
 Keycloak now uses a dedicated PostgreSQL role created from `KEYCLOAK_DB_USER` and `KEYCLOAK_DB_PASSWORD`. Leave the username at `keycloak` unless you have a reason to change it, but set a non-default database password before any VM or shared-host deployment. The same values are consumed by both the Postgres init script and the Keycloak container, so they must stay in sync.
 

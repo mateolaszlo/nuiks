@@ -89,6 +89,7 @@ docker compose -f infra/docker/compose/docker-compose.yml up -d --build
 Use `.env.example` as the template for `.env` when starting the Docker Compose stack. Do not pass `.env.test` to `docker compose --env-file`; that file uses fake hosts such as `keycloak.test` and `catalog.test` for Python tests, not real container-to-container networking.
 
 The default `.env.example` bind addresses keep the gateway, admin tooling, and database ports on `127.0.0.1`. In the documented Cloudflare Tunnel deployment, keep the gateway on `127.0.0.1:8080` and leave UFW closed for inbound `8080`; `cloudflared` connects to that local port and publishes the public hostname through Cloudflare.
+The frontend Vite dev and preview host allowlist follows `STUDYVAULT_PUBLIC_BASE_URL`. If you need extra alias hostnames or temporary tunnel names, add them to `STUDYVAULT_FRONTEND_ALLOWED_HOSTS` as a comma-separated list.
 
 For ordinary upgrades, prefer restarting in place:
 

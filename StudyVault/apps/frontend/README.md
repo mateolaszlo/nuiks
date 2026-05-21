@@ -44,6 +44,8 @@ The frontend uses `keycloak-js` and is configured for the local gateway origin:
 - realm: `studyvault`
 - client: `studyvault-frontend`
 
+Vite host validation for `npm run dev` and `npm run preview` derives its allowed hostname from `STUDYVAULT_PUBLIC_BASE_URL`. Add extra aliases through `STUDYVAULT_FRONTEND_ALLOWED_HOSTS` when you need additional tunnel or preview hostnames.
+
 ## Scripts
 
 ```bash
