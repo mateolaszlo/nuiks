@@ -1171,6 +1171,7 @@ Revision note: replaced hardcoded frontend account-console links with Keycloak-g
 - [x] Replace vulnerable JWT dependencies with a non-vulnerable JOSE/JWT library
 - [x] Keep the existing public-token validation contract unchanged after the JWT library swap
 - [x] Re-run `pip-audit -r requirements.txt` locally and confirm the Python dependency scan passes
+- [x] Raise the direct `starlette` constraint to a fixed 1.x line after `pip-audit` started flagging `PYSEC-2026-161` against `starlette==0.52.1`
 
 ### 6.15.8.3 Python lockfile baseline
 
