@@ -29,7 +29,7 @@ Repository-side requirements:
    - `CLOUDFLARE_API_TOKEN`
    - `CLOUDFLARE_ACCOUNT_ID`
    - `CLOUDFLARE_PROJECT_NAME`
-3. Keep the repo-root `cd-dashboard/` directory in the same repository. The workflow renders `cd-dashboard/index.html` from sanitized run state and uploads that directory directly to Pages.
+3. Keep the repo-root `cd-dashboard/` directory in the same repository. The workflow renders `cd-dashboard/index.html` from sanitized run state and uploads that directory directly to Pages with `wrangler pages deploy`.
 
 Cloudflare-side requirements:
 
@@ -42,4 +42,24 @@ Branch behavior:
 2. A `push` to `testing` publishes the latest preview dashboard for the `testing` branch.
 3. Pull requests do not deploy the dashboard.
 
-The workflow uses `cloudflare/pages-action@v1` for this direct upload path. Cloudflare marks that action as deprecated in favor of Wrangler, so keep the usage narrow and reviewed until the repository chooses to migrate.
+The workflow now uses the Wrangler CLI directly instead of `cloudflare/pages-action`. That keeps the deployment path on reviewed direct tool invocations and avoids the deprecated Wrangler v2 dependency chain pulled in by the older GitHub Action.
+
+## Custom Subdomain for the Dashboard
+
+The professor-facing dashboard can live on a custom subdomain such as `tests.example.com`.
+
+If the parent zone is already on Cloudflare:
+
+1. Open the Pages project.
+2. Go to `Custom domains`.
+3. Add the desired subdomain, for example `tests.example.com`.
+4. Let Cloudflare create and manage the DNS record.
+
+If DNS is hosted elsewhere:
+
+1. Add the custom subdomain in the Pages project first.
+2. Create a `CNAME` record at your DNS provider that points the chosen subdomain to `<project>.pages.dev`.
+
+If you want the custom subdomain to follow a preview branch such as `testing`, point the DNS record at the branch alias target, for example `testing.<project>.pages.dev`, after the branch has at least one successful preview deployment.
+
+Keep the `*.pages.dev` URL active as a fallback even after the custom subdomain is added. Both addresses will still run through the same Pages Functions Basic Auth middleware.

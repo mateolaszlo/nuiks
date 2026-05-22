@@ -1289,4 +1289,6 @@ Revision note: replaced hardcoded frontend account-console links with Keycloak-g
 - [x] Keep the dashboard in the current repository without a generated deployment branch
 - [x] Deploy `testing` as the Pages preview environment and `main` as the Pages production environment
 - [x] Publish only high-level CI gate states and safe commit metadata, never raw logs or internal infrastructure details
-- [x] Document the required GitHub secrets, Cloudflare Pages environment variables, and the reviewed `cloudflare/pages-action@v1` workflow exception
+- [x] Document the required GitHub secrets, Cloudflare Pages environment variables, and the direct Wrangler deployment path
+- [x] Replace the deprecated `cloudflare/pages-action@v1` dashboard deploy step with a reviewed direct `wrangler pages deploy` invocation
+- [x] Document how to attach an optional custom subdomain while keeping `*.pages.dev` as a fallback

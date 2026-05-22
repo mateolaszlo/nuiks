@@ -13,13 +13,14 @@ After this change, a professor can visit a password-protected Cloudflare Pages s
 - [x] (2026-05-22 09:40Z) Inspected the current GitHub Actions workflow, the existing security policy text, the Cloudflare docs in `StudyVault/docs/`, and the smoke tests that already validate workflow contracts.
 - [x] (2026-05-22 09:55Z) Added the repo-root `cd-dashboard/` app with a Cloudflare Pages Basic Auth middleware and a checked-in renderer that generates sanitized latest-run HTML.
 - [x] (2026-05-22 10:10Z) Extended `.github/workflows/studyvault-ci.yml` so push runs on `testing` and `main` publish the latest sanitized summary to Cloudflare Pages even when CI gates fail, while still failing the workflow overall when required gates fail.
-- [x] (2026-05-22 10:18Z) Updated the security and Cloudflare docs to record the reviewed `cloudflare/pages-action@v1` exception and the required GitHub and Cloudflare credentials.
+- [x] (2026-05-22 10:18Z) Updated the security and Cloudflare docs to record the reviewed dashboard deployment path and the required GitHub and Cloudflare credentials.
 - [x] (2026-05-22 10:32Z) Ran targeted smoke coverage, local dashboard-render validation, `python3 -m py_compile`, and `git diff --check`.
+- [x] (2026-05-22 13:05Z) Replaced the deprecated `cloudflare/pages-action@v1` step with a direct `wrangler pages deploy` invocation and documented optional custom-subdomain setup while keeping `*.pages.dev` as a fallback.
 
 ## Surprises & Discoveries
 
-- Observation: `cloudflare/pages-action` is now archived and marked deprecated by Cloudflare, even though it still documents the `branch`, `directory`, and `workingDirectory` inputs needed for this feature.
-  Evidence: the upstream README at `github.com/cloudflare/pages-action` marks the action as archived and deprecated while still documenting the direct-upload workflow and branch-based production versus preview behavior.
+- Observation: the original `dashboard-deploy` path worked, but it pulled in deprecated Wrangler v2 and Miniflare v2 packages through `cloudflare/pages-action@v1`, producing noisy warnings in every deployment.
+  Evidence: the GitHub Actions log showed `wrangler@2.21.3` plus multiple `Miniflare v2 is no longer supported` deprecation warnings even though the deployment succeeded.
 
 - Observation: the existing `full-test` job dumped Compose logs only through `if: failure()`, which would stop working once critical steps were switched to `continue-on-error: true`.
   Evidence: `failure()` only triggers when the job is in a failed state, so step-level failures that are tolerated temporarily for dashboard generation would no longer trigger the existing dump steps.
@@ -34,13 +35,17 @@ After this change, a professor can visit a password-protected Cloudflare Pages s
   Rationale: a small renderer is easier to test locally, easier to sanitize deliberately, and keeps the workflow readable while preserving one deterministic output path.
   Date/Author: 2026-05-22 / Codex
 
-- Decision: keep `cloudflare/pages-action@v1` for this implementation, but document it as an explicit reviewed exception to the current first-party-actions-only workflow policy.
-  Rationale: the requested CD flow was already designed around Pages direct upload, and the action still documents the branch-based deployment behavior needed for `testing` preview and `main` production. The policy exception must be visible because the repository previously claimed first-party-only `uses:` actions.
+- Decision: replace `cloudflare/pages-action@v1` with a direct `wrangler pages deploy` invocation in GitHub Actions.
+  Rationale: the direct Wrangler path is the officially documented CI flow for Direct Upload projects, keeps the workflow on first-party GitHub actions only, and avoids the deprecated Wrangler v2 dependency chain.
+  Date/Author: 2026-05-22 / Codex
+
+- Decision: keep any future custom dashboard subdomain additive rather than redirecting away from the default `*.pages.dev` URL.
+  Rationale: the custom subdomain is the intended professor-facing entrypoint, but keeping the default Pages URL available is safer for setup, rollback, and debugging.
   Date/Author: 2026-05-22 / Codex
 
 ## Outcomes & Retrospective
 
-The dashboard feature now exists end to end in the repository. The workflow can render a sanitized latest-run page, deploy it to Cloudflare Pages on `testing` and `main`, and still fail the overall workflow when required CI gates fail. Validation completed with `PYTHONPATH=. .venv/bin/pytest -q tests/smoke/test_compose_assets.py -k "ci_workflow or cloudflare or dashboard"`, `python3 -m py_compile`, a local renderer run against mocked stage statuses, and `git diff --check`. The remaining operational work is external to the repo: create the Cloudflare Pages project and configure the required GitHub secrets plus Pages environment variables.
+The dashboard feature now exists end to end in the repository. The workflow can render a sanitized latest-run page, deploy it to Cloudflare Pages on `testing` and `main`, and still fail the overall workflow when required CI gates fail. The deploy path now uses direct Wrangler CLI invocation instead of the deprecated Pages action. Validation completed with `PYTHONPATH=. .venv/bin/pytest -q tests/smoke/test_compose_assets.py -k "ci_workflow or cloudflare or dashboard"`, `python3 -m py_compile`, a local renderer run against mocked stage statuses, and `git diff --check`. The remaining operational work is external to the repo: create the Cloudflare Pages project, configure the required GitHub secrets plus Pages environment variables, and optionally attach a custom subdomain.
 
 ## Context and Orientation
 
@@ -54,9 +59,9 @@ The dashboard itself is intentionally static HTML. The workflow does not upload 
 
 First, create the repo-root `cd-dashboard/` directory. Add `functions/_middleware.js` for password protection, a placeholder `index.html`, and `render_dashboard.py`, which takes sanitized environment variables and writes the final dashboard page. The renderer must escape commit messages, avoid embedding any raw logs, and show a fixed stage order so the dashboard remains stable across branches.
 
-Second, update `.github/workflows/studyvault-ci.yml`. Expand the workflow path filters so edits under `cd-dashboard/` trigger the workflow. Keep the existing CI jobs, but add step `id`s and `continue-on-error: true` around the stages whose outcomes need to be published. Add explicit job outputs for the branch-specific test stages, then add a `dashboard-deploy` job with `if: always()` so a failed CI gate still produces a sanitized deployment for professor review. The deploy job should render `cd-dashboard/index.html` and publish the `cd-dashboard` directory with `cloudflare/pages-action@v1`, passing the branch name so `main` becomes production and `testing` becomes preview.
+Second, update `.github/workflows/studyvault-ci.yml`. Expand the workflow path filters so edits under `cd-dashboard/` trigger the workflow. Keep the existing CI jobs, but add step `id`s and `continue-on-error: true` around the stages whose outcomes need to be published. Add explicit job outputs for the branch-specific test stages, then add a `dashboard-deploy` job with `if: always()` so a failed CI gate still produces a sanitized deployment for professor review. The deploy job should render `cd-dashboard/index.html` and publish the `cd-dashboard` directory with `npx wrangler pages deploy`, passing the project name and branch name so `main` becomes production and `testing` becomes preview. The deploy command must also pass `--commit-dirty=true` because the workflow generates `index.html` during the run.
 
-Third, update the docs and smoke tests together. `StudyVault/docs/security.md` must stop claiming that the workflow uses only first-party actions and instead document the explicit reviewed Cloudflare Pages exception. `StudyVault/docs/cloudflare.md` must explain the dashboard setup, required GitHub secrets, required Pages environment variables, and the production-versus-preview branch behavior. `StudyVault/tests/smoke/test_compose_assets.py` must assert that the middleware exists, the workflow includes the deploy job and required Cloudflare secrets, and the renderer stays sanitized.
+Third, update the docs and smoke tests together. `StudyVault/docs/security.md` must describe the workflow as first-party-actions-only again because the deploy path no longer relies on a third-party `uses:` action. `StudyVault/docs/cloudflare.md` must explain the dashboard setup, required GitHub secrets, required Pages environment variables, the Wrangler direct-upload deployment path, and the optional custom-subdomain setup while keeping `*.pages.dev` as a fallback. `StudyVault/tests/smoke/test_compose_assets.py` must assert that the middleware exists, the workflow includes the Wrangler deploy job and required Cloudflare secrets, and the renderer stays sanitized.
 
 ## Concrete Steps
 
@@ -114,8 +119,10 @@ This plan was created during implementation because the repository instructions 
 
 ## Interfaces and Dependencies
 
-The deploy job depends on GitHub Actions job results, the `cloudflare/pages-action@v1` direct-upload action, and Cloudflare Pages environment variables. The required GitHub repository secrets are `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, and `CLOUDFLARE_PROJECT_NAME`. The required Cloudflare Pages environment variables are `BASIC_USER` and `BASIC_PASS` in both Production and Preview. The renderer interface is a command-line script at `cd-dashboard/render_dashboard.py` that accepts `--output <path>` and reads stage statuses from `STAGE_*` environment variables.
+The deploy job depends on GitHub Actions job results, direct Wrangler CLI invocation, and Cloudflare Pages environment variables. The required GitHub repository secrets are `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, and `CLOUDFLARE_PROJECT_NAME`. The required Cloudflare Pages environment variables are `BASIC_USER` and `BASIC_PASS` in both Production and Preview. The renderer interface is a command-line script at `cd-dashboard/render_dashboard.py` that accepts `--output <path>` and reads stage statuses from `STAGE_*` environment variables.
 
 Change note: this ExecPlan was added because the new Cloudflare CD dashboard spans workflow policy, documentation, and deploy-time infrastructure behavior, which the repository instructions treat as a significant change.
 
 Change note: this ExecPlan was updated after implementation validation to record the completed smoke-test, renderer, and whitespace-check results so a later contributor can restart from the validated repo state without re-deriving which checks already passed.
+
+Change note: this ExecPlan was updated after the initial deployment revealed deprecation warnings from `cloudflare/pages-action@v1`, replacing the action with direct Wrangler CLI deployment and documenting the optional custom-subdomain path.

@@ -704,17 +704,16 @@ def test_ci_workflow_runs_gitleaks_before_heavier_jobs() -> None:
     assert "aquasecurity/trivy-action" not in workflow
     assert "github/codeql-action" not in workflow
     assert "uses: actions/" in workflow
-    assert "uses: cloudflare/pages-action@v1" in workflow
+    assert "npx --yes wrangler@4 pages deploy ." in workflow
     assert "Before any release or main-branch promotion, require both CI dependency scans and CI Docker image scans to pass." in deployment_doc
     assert "StudyVault treats `pip-audit`, `npm audit --omit=dev --audit-level=high`, and the Trivy scan of repo-built Compose images as mandatory release gates" in deployment_doc
     assert 'package-ecosystem: "github-actions"' in dependabot_config
     assert 'directory: "/"' in dependabot_config
     assert 'interval: "weekly"' in dependabot_config
     assert 'open-pull-requests-limit: 5' in dependabot_config
-    assert "StudyVault CI uses first-party GitHub-maintained actions for the core scan and test path" in security_doc
-    assert "Secret scanning and image scanning still run through reviewed direct tool invocations instead of adding extra third-party GitHub Actions" in security_doc
-    assert "The one current reviewed exception is `cloudflare/pages-action@v1`" in security_doc
-    assert "require an explicit review before introducing any additional third-party `uses:` action into the workflow" in security_doc
+    assert "StudyVault CI uses only first-party GitHub-maintained actions" in security_doc
+    assert "Cloudflare Pages dashboard deployment all run through reviewed direct tool invocations" in security_doc
+    assert "require an explicit review before introducing any third-party `uses:` action into the workflow" in security_doc
 
 
 def test_ci_workflow_deploys_sanitized_cloudflare_dashboard_on_push_branches() -> None:
@@ -727,15 +726,21 @@ def test_ci_workflow_deploys_sanitized_cloudflare_dashboard_on_push_branches() -
     assert "if: always() && github.event_name == 'push' && (github.ref == 'refs/heads/testing' || github.ref == 'refs/heads/main')" in workflow
     assert "needs:\n      - secret-scan\n      - dependency-scan\n      - image-scan\n      - pytest\n      - full-test" in workflow
     assert "python3 cd-dashboard/render_dashboard.py --output cd-dashboard/index.html" in workflow
-    assert "uses: cloudflare/pages-action@v1" in workflow
-    assert "apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}" in workflow
-    assert "accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}" in workflow
-    assert "projectName: ${{ secrets.CLOUDFLARE_PROJECT_NAME }}" in workflow
-    assert "branch: ${{ github.ref_name }}" in workflow
-    assert "workingDirectory: cd-dashboard" in workflow
+    assert 'node-version: "20"' in workflow
+    assert "CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}" in workflow
+    assert "CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}" in workflow
+    assert "CLOUDFLARE_PROJECT_NAME: ${{ secrets.CLOUDFLARE_PROJECT_NAME }}" in workflow
+    assert 'working-directory: cd-dashboard' in workflow
+    assert 'npx --yes wrangler@4 pages deploy .' in workflow
+    assert '--project-name="${CLOUDFLARE_PROJECT_NAME}"' in workflow
+    assert '--branch="${{ github.ref_name }}"' in workflow
+    assert '--commit-dirty=true' in workflow
     assert "A `push` to `main` publishes the latest production dashboard." in cloudflare_doc
     assert "A `push` to `testing` publishes the latest preview dashboard for the `testing` branch." in cloudflare_doc
     assert "Pull requests do not deploy the dashboard." in cloudflare_doc
+    assert "The workflow now uses the Wrangler CLI directly instead of `cloudflare/pages-action`." in cloudflare_doc
+    assert "The professor-facing dashboard can live on a custom subdomain such as `tests.example.com`." in cloudflare_doc
+    assert "Keep the `*.pages.dev` URL active as a fallback" in cloudflare_doc
 
 
 def test_cloudflare_dashboard_assets_and_renderer_stay_sanitized() -> None:
