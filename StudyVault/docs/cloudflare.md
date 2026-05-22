@@ -17,3 +17,29 @@ Use this short Cloudflare-only summary together with the full deployment guide:
 11. Keep `STUDYVAULT_AUTH_NAV_RATE` and `STUDYVAULT_AUTH_NAV_BURST` high enough for normal Keycloak account-console redirects on the public hostname. Over-throttling `/realms/studyvault/protocol/openid-connect/auth` can surface as repeated redirects followed by `429 Too Many Requests` when users open `Manage Account` or `Change Password`.
 
 Local Docker Compose validation does not require a Cloudflare account or any real DNS records.
+
+## Password-Protected CI/CD Dashboard on Cloudflare Pages
+
+StudyVault also uses Cloudflare Pages as a professor-facing CD surface for a sanitized GitHub Actions summary. This dashboard is intentionally separate from the application stack. It shows only the latest branch run for `testing` or `main`, and it must not expose raw logs, stack traces, internal hostnames, service URLs, or any secret-bearing environment values.
+
+Repository-side requirements:
+
+1. Create one Cloudflare Pages project for the dashboard.
+2. Add these GitHub repository secrets so `.github/workflows/studyvault-ci.yml` can deploy directly:
+   - `CLOUDFLARE_API_TOKEN`
+   - `CLOUDFLARE_ACCOUNT_ID`
+   - `CLOUDFLARE_PROJECT_NAME`
+3. Keep the repo-root `cd-dashboard/` directory in the same repository. The workflow renders `cd-dashboard/index.html` from sanitized run state and uploads that directory directly to Pages.
+
+Cloudflare-side requirements:
+
+1. In the Pages project, set `BASIC_USER` and `BASIC_PASS` in both the Production and Preview environments.
+2. The Basic Auth gate is enforced by `cd-dashboard/functions/_middleware.js`. If `BASIC_PASS` is missing, the middleware deliberately returns HTTP `500` instead of serving an unprotected dashboard.
+
+Branch behavior:
+
+1. A `push` to `main` publishes the latest production dashboard.
+2. A `push` to `testing` publishes the latest preview dashboard for the `testing` branch.
+3. Pull requests do not deploy the dashboard.
+
+The workflow uses `cloudflare/pages-action@v1` for this direct upload path. Cloudflare marks that action as deprecated in favor of Wrangler, so keep the usage narrow and reviewed until the repository chooses to migrate.

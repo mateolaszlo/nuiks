@@ -10,10 +10,12 @@ on:
       - main
     paths:
       - "StudyVault/**"
+      - "cd-dashboard/**"
       - ".github/workflows/studyvault-ci.yml"
   pull_request:
     paths:
       - "StudyVault/**"
+      - "cd-dashboard/**"
       - ".github/workflows/studyvault-ci.yml"
 
 jobs:
@@ -126,6 +128,8 @@ jobs:
       - secret-scan
       - dependency-scan
       - image-scan
+    outputs:
+      pytest_status: ${{ steps.collect_statuses.outputs.pytest }}
     defaults:
       run:
         working-directory: StudyVault
@@ -145,7 +149,22 @@ jobs:
         run: .venv/bin/pip install -r requirements.txt
 
       - name: Run pytest
+        id: run_pytest
+        continue-on-error: true
         run: PYTHONPATH=. .venv/bin/pytest -q
+
+      - name: Collect pytest status
+        id: collect_statuses
+        if: always()
+        run: echo "pytest=${{ steps.run_pytest.outcome }}" >> "$GITHUB_OUTPUT"
+
+      - name: Enforce pytest success
+        if: always()
+        run: |
+          if [ "${{ steps.run_pytest.outcome }}" != "success" ]; then
+            echo "Pytest failed."
+            exit 1
+          fi
 
   full-test:
     if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
@@ -154,6 +173,13 @@ jobs:
       - secret-scan
       - dependency-scan
       - image-scan
+    outputs:
+      pytest_status: ${{ steps.collect_statuses.outputs.pytest }}
+      frontend_build_status: ${{ steps.collect_statuses.outputs.frontend_build }}
+      frontend_bundle_security_status: ${{ steps.collect_statuses.outputs.frontend_bundle_security }}
+      compose_validation_status: ${{ steps.collect_statuses.outputs.compose_validation }}
+      runtime_smoke_status: ${{ steps.collect_statuses.outputs.runtime_smoke }}
+      playwright_e2e_status: ${{ steps.collect_statuses.outputs.playwright_e2e }}
     defaults:
       run:
         working-directory: StudyVault
@@ -173,6 +199,8 @@ jobs:
         run: .venv/bin/pip install -r requirements.txt
 
       - name: Run pytest
+        id: run_pytest
+        continue-on-error: true
         run: PYTHONPATH=. .venv/bin/pytest -q
 
       - uses: actions/setup-node@v6
@@ -186,42 +214,150 @@ jobs:
         run: npm ci
 
       - name: Run frontend typecheck and build
+        id: build_frontend
+        continue-on-error: true
         working-directory: StudyVault/apps/frontend
         run: npm run build
 
       - name: Run frontend bundle security scan
+        id: scan_frontend_bundle
+        continue-on-error: true
         run: .venv/bin/python tests/smoke/check_frontend_dist_security.py
 
       - name: Validate Docker Compose
+        id: validate_compose
+        continue-on-error: true
         run: docker compose --profile local-minio --env-file .env.example -f infra/docker/compose/docker-compose.yml config
 
       - name: Start StudyVault stack
+        id: start_stack
+        continue-on-error: true
         run: docker compose --profile local-minio --env-file .env.example -f infra/docker/compose/docker-compose.yml up -d --build
 
       - name: Run runtime smoke test
+        id: run_runtime_smoke
+        continue-on-error: true
         run: .venv/bin/python tests/smoke/runtime_smoke.py
 
       - name: Install Playwright browser
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        id: install_playwright
+        continue-on-error: true
         working-directory: StudyVault/apps/frontend
         run: npx playwright install --with-deps chromium
 
       - name: Run frontend E2E
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        id: run_playwright
+        continue-on-error: true
         working-directory: StudyVault/apps/frontend
         env:
           PLAYWRIGHT_BASE_URL: http://localhost:8080
           ELASTICSEARCH_URL: http://localhost:9200
         run: npm run test:e2e
 
+      - name: Collect full-test statuses
+        id: collect_statuses
+        if: always()
+        run: |
+          echo "pytest=${{ steps.run_pytest.outcome }}" >> "$GITHUB_OUTPUT"
+          echo "frontend_build=${{ steps.build_frontend.outcome }}" >> "$GITHUB_OUTPUT"
+          echo "frontend_bundle_security=${{ steps.scan_frontend_bundle.outcome }}" >> "$GITHUB_OUTPUT"
+          echo "compose_validation=${{ steps.validate_compose.outcome }}" >> "$GITHUB_OUTPUT"
+          if [ "${{ steps.start_stack.outcome }}" = "success" ] && [ "${{ steps.run_runtime_smoke.outcome }}" = "success" ]; then
+            echo "runtime_smoke=success" >> "$GITHUB_OUTPUT"
+          elif [ "${{ steps.start_stack.outcome }}" = "skipped" ] && [ "${{ steps.run_runtime_smoke.outcome }}" = "skipped" ]; then
+            echo "runtime_smoke=skipped" >> "$GITHUB_OUTPUT"
+          else
+            echo "runtime_smoke=failure" >> "$GITHUB_OUTPUT"
+          fi
+          if [ "${{ github.event_name }}" = "push" ] && [ "${{ github.ref }}" = "refs/heads/main" ]; then
+            if [ "${{ steps.install_playwright.outcome }}" = "success" ] && [ "${{ steps.run_playwright.outcome }}" = "success" ]; then
+              echo "playwright_e2e=success" >> "$GITHUB_OUTPUT"
+            elif [ "${{ steps.install_playwright.outcome }}" = "skipped" ] && [ "${{ steps.run_playwright.outcome }}" = "skipped" ]; then
+              echo "playwright_e2e=skipped" >> "$GITHUB_OUTPUT"
+            else
+              echo "playwright_e2e=failure" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            echo "playwright_e2e=not_run" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Dump Compose status on failure
-        if: failure()
+        if: always() && (steps.start_stack.outcome != 'success' || steps.run_runtime_smoke.outcome != 'success' || steps.install_playwright.outcome == 'failure' || steps.run_playwright.outcome == 'failure')
         run: docker compose --profile local-minio --env-file .env.example -f infra/docker/compose/docker-compose.yml ps
 
       - name: Dump Compose logs on failure
-        if: failure()
+        if: always() && (steps.start_stack.outcome != 'success' || steps.run_runtime_smoke.outcome != 'success' || steps.install_playwright.outcome == 'failure' || steps.run_playwright.outcome == 'failure')
         run: docker compose --profile local-minio --env-file .env.example -f infra/docker/compose/docker-compose.yml logs --no-color
+
+      - name: Enforce full-test success
+        if: always()
+        run: |
+          failures=0
+          for stage in \
+            "${{ steps.run_pytest.outcome }}" \
+            "${{ steps.build_frontend.outcome }}" \
+            "${{ steps.scan_frontend_bundle.outcome }}" \
+            "${{ steps.validate_compose.outcome }}" \
+            "${{ steps.start_stack.outcome }}" \
+            "${{ steps.run_runtime_smoke.outcome }}"; do
+            if [ "$stage" != "success" ]; then
+              failures=1
+            fi
+          done
+          if [ "${{ github.event_name }}" = "push" ] && [ "${{ github.ref }}" = "refs/heads/main" ]; then
+            if [ "${{ steps.install_playwright.outcome }}" != "success" ] || [ "${{ steps.run_playwright.outcome }}" != "success" ]; then
+              failures=1
+            fi
+          fi
+          if [ "$failures" -ne 0 ]; then
+            echo "One or more full-test stages failed."
+            exit 1
+          fi
 
       - name: Stop StudyVault stack
         if: always()
         run: docker compose --profile local-minio --env-file .env.example -f infra/docker/compose/docker-compose.yml down -v
+
+  dashboard-deploy:
+    if: always() && github.event_name == 'push' && (github.ref == 'refs/heads/testing' || github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    needs:
+      - secret-scan
+      - dependency-scan
+      - image-scan
+      - pytest
+      - full-test
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Render sanitized dashboard
+        env:
+          DASHBOARD_BRANCH: ${{ github.ref_name }}
+          DASHBOARD_WORKFLOW_NAME: ${{ github.workflow }}
+          DASHBOARD_RUN_NUMBER: ${{ github.run_number }}
+          DASHBOARD_COMMIT_SHA: ${{ github.sha }}
+          DASHBOARD_COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+          STAGE_SECRET_SCAN: ${{ needs.secret-scan.result }}
+          STAGE_DEPENDENCY_SCAN: ${{ needs.dependency-scan.result }}
+          STAGE_IMAGE_SCAN: ${{ needs.image-scan.result }}
+          STAGE_PYTEST: ${{ github.ref == 'refs/heads/testing' && needs.pytest.outputs.pytest_status || needs.full-test.outputs.pytest_status }}
+          STAGE_FRONTEND_BUILD: ${{ github.ref == 'refs/heads/main' && needs.full-test.outputs.frontend_build_status || 'not_run' }}
+          STAGE_FRONTEND_BUNDLE_SECURITY: ${{ github.ref == 'refs/heads/main' && needs.full-test.outputs.frontend_bundle_security_status || 'not_run' }}
+          STAGE_COMPOSE_VALIDATION: ${{ github.ref == 'refs/heads/main' && needs.full-test.outputs.compose_validation_status || 'not_run' }}
+          STAGE_RUNTIME_SMOKE: ${{ github.ref == 'refs/heads/main' && needs.full-test.outputs.runtime_smoke_status || 'not_run' }}
+          STAGE_PLAYWRIGHT_E2E: ${{ github.ref == 'refs/heads/main' && needs.full-test.outputs.playwright_e2e_status || 'not_run' }}
+        run: |
+          DASHBOARD_DEPLOY_TIME="$(date -u +"%Y-%m-%d %H:%M:%S UTC")" \
+            python3 cd-dashboard/render_dashboard.py --output cd-dashboard/index.html
+
+      - name: Publish dashboard to Cloudflare Pages
+        uses: cloudflare/pages-action@v1
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          projectName: ${{ secrets.CLOUDFLARE_PROJECT_NAME }}
+          directory: .
+          branch: ${{ github.ref_name }}
+          workingDirectory: cd-dashboard

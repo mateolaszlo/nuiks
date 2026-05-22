@@ -1281,3 +1281,11 @@ Revision note: replaced hardcoded frontend account-console links with Keycloak-g
 - [x] Document safe local troubleshooting log fields versus sensitive log fields
 - [x] Document localhost-only observability exposure for Kibana, Elasticsearch, and Logstash
 - [x] Extend smoke coverage for log-safety and local-only observability contracts
+
+## 6.16 Cloudflare CD Dashboard for Sanitized CI Results
+
+- [x] Add a password-protected Cloudflare Pages dashboard that shows only the latest sanitized GitHub Actions summary
+- [x] Keep the dashboard in the current repository without a generated deployment branch
+- [x] Deploy `testing` as the Pages preview environment and `main` as the Pages production environment
+- [x] Publish only high-level CI gate states and safe commit metadata, never raw logs or internal infrastructure details
+- [x] Document the required GitHub secrets, Cloudflare Pages environment variables, and the reviewed `cloudflare/pages-action@v1` workflow exception

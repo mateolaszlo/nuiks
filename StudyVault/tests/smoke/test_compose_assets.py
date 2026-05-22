@@ -704,15 +704,99 @@ def test_ci_workflow_runs_gitleaks_before_heavier_jobs() -> None:
     assert "aquasecurity/trivy-action" not in workflow
     assert "github/codeql-action" not in workflow
     assert "uses: actions/" in workflow
+    assert "uses: cloudflare/pages-action@v1" in workflow
     assert "Before any release or main-branch promotion, require both CI dependency scans and CI Docker image scans to pass." in deployment_doc
     assert "StudyVault treats `pip-audit`, `npm audit --omit=dev --audit-level=high`, and the Trivy scan of repo-built Compose images as mandatory release gates" in deployment_doc
     assert 'package-ecosystem: "github-actions"' in dependabot_config
     assert 'directory: "/"' in dependabot_config
     assert 'interval: "weekly"' in dependabot_config
     assert 'open-pull-requests-limit: 5' in dependabot_config
-    assert "StudyVault CI currently uses only first-party GitHub-maintained actions" in security_doc
-    assert "Secret scanning and image scanning run through reviewed direct tool invocations instead of adding extra third-party GitHub Actions" in security_doc
-    assert "require an explicit review before introducing any new third-party `uses:` action into the workflow" in security_doc
+    assert "StudyVault CI uses first-party GitHub-maintained actions for the core scan and test path" in security_doc
+    assert "Secret scanning and image scanning still run through reviewed direct tool invocations instead of adding extra third-party GitHub Actions" in security_doc
+    assert "The one current reviewed exception is `cloudflare/pages-action@v1`" in security_doc
+    assert "require an explicit review before introducing any additional third-party `uses:` action into the workflow" in security_doc
+
+
+def test_ci_workflow_deploys_sanitized_cloudflare_dashboard_on_push_branches() -> None:
+    repo_root = Path(__file__).resolve().parents[3]
+    workflow = (repo_root / ".github" / "workflows" / "studyvault-ci.yml").read_text()
+    cloudflare_doc = (repo_root / "StudyVault" / "docs" / "cloudflare.md").read_text()
+
+    assert '- "cd-dashboard/**"' in workflow
+    assert "dashboard-deploy:" in workflow
+    assert "if: always() && github.event_name == 'push' && (github.ref == 'refs/heads/testing' || github.ref == 'refs/heads/main')" in workflow
+    assert "needs:\n      - secret-scan\n      - dependency-scan\n      - image-scan\n      - pytest\n      - full-test" in workflow
+    assert "python3 cd-dashboard/render_dashboard.py --output cd-dashboard/index.html" in workflow
+    assert "uses: cloudflare/pages-action@v1" in workflow
+    assert "apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}" in workflow
+    assert "accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}" in workflow
+    assert "projectName: ${{ secrets.CLOUDFLARE_PROJECT_NAME }}" in workflow
+    assert "branch: ${{ github.ref_name }}" in workflow
+    assert "workingDirectory: cd-dashboard" in workflow
+    assert "A `push` to `main` publishes the latest production dashboard." in cloudflare_doc
+    assert "A `push` to `testing` publishes the latest preview dashboard for the `testing` branch." in cloudflare_doc
+    assert "Pull requests do not deploy the dashboard." in cloudflare_doc
+
+
+def test_cloudflare_dashboard_assets_and_renderer_stay_sanitized() -> None:
+    repo_root = Path(__file__).resolve().parents[3]
+    dashboard_root = repo_root / "cd-dashboard"
+    middleware = (dashboard_root / "functions" / "_middleware.js").read_text()
+    renderer = (dashboard_root / "render_dashboard.py").read_text()
+
+    assert "BASIC_USER" in middleware
+    assert "BASIC_PASS" in middleware
+    assert '"WWW-Authenticate"' in middleware
+    assert "Authorization" in middleware
+    assert "Raw logs" not in middleware
+    assert "html.escape" in renderer
+    assert "Sanitized latest-run summary" in renderer
+    assert "does not publish raw test output, stack traces, service logs, or infrastructure addresses" in renderer
+    assert "GITHUB_TOKEN" not in renderer
+    assert "docker compose" not in renderer
+    assert "localhost:8080" not in renderer
+
+    with tempfile.TemporaryDirectory() as temp_dir:
+        output_path = Path(temp_dir) / "index.html"
+        env = os.environ.copy()
+        env.update(
+            {
+                "DASHBOARD_BRANCH": "testing",
+                "DASHBOARD_WORKFLOW_NAME": "StudyVault CI",
+                "DASHBOARD_RUN_NUMBER": "77",
+                "DASHBOARD_DEPLOY_TIME": "2026-05-22 10:00:00 UTC",
+                "DASHBOARD_COMMIT_SHA": "abc1234",
+                "DASHBOARD_COMMIT_MESSAGE": "Sanitize <script>alert(1)</script>",
+                "STAGE_SECRET_SCAN": "success",
+                "STAGE_DEPENDENCY_SCAN": "failure",
+                "STAGE_IMAGE_SCAN": "skipped",
+                "STAGE_PYTEST": "success",
+                "STAGE_FRONTEND_BUILD": "not_run",
+                "STAGE_FRONTEND_BUNDLE_SECURITY": "not_run",
+                "STAGE_COMPOSE_VALIDATION": "not_run",
+                "STAGE_RUNTIME_SMOKE": "not_run",
+                "STAGE_PLAYWRIGHT_E2E": "not_run",
+            }
+        )
+        result = subprocess.run(
+            ["python3", str(dashboard_root / "render_dashboard.py"), "--output", str(output_path)],
+            cwd=repo_root,
+            capture_output=True,
+            text=True,
+            env=env,
+            check=False,
+        )
+
+        assert result.returncode == 0, result.stderr
+        rendered = output_path.read_text()
+        assert "&lt;script&gt;alert(1)&lt;/script&gt;" in rendered
+        assert "<script>alert(1)</script>" not in rendered
+        assert "Secret scan" in rendered
+        assert "Dependency scan" in rendered
+        assert "Passed" in rendered
+        assert "Failed" in rendered
+        assert "docker compose" not in rendered
+        assert "http://localhost:8080" not in rendered
 
 
 def test_frontend_runtime_image_is_static_non_node_runtime() -> None:
