@@ -714,7 +714,6 @@ export default function App() {
   }
 
   async function refreshAdminPanel() {
-    setPasswordResetResult(null);
     const results = await Promise.allSettled([
       api.listAdminUsers(),
       api.listAdminAudit(),

@@ -1103,6 +1103,9 @@ test("temporary password notice is shown once and can be dismissed", async ({ pa
   const passwordNotice = usersSection.locator(".notice-card").filter({ hasText: "Temporary password for demo:" });
   await expect(passwordNotice).toContainText("sv-one-time-reset");
 
+  await usersSection.getByRole("button", { name: "Refresh" }).click();
+  await expect(passwordNotice).toContainText("sv-one-time-reset");
+
   await passwordNotice.getByRole("button", { name: "Dismiss" }).click();
   await expect(passwordNotice).toHaveCount(0);
 
