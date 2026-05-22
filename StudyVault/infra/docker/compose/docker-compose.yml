@@ -292,6 +292,9 @@ services:
       interval: 10s
       timeout: 5s
       retries: 20
+    read_only: true
+    tmpfs:
+      - /tmp
     logging:
       driver: gelf
       options:

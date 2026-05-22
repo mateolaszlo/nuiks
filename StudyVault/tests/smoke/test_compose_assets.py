@@ -776,6 +776,7 @@ def test_stateless_app_services_use_read_only_rootfs_with_tmpfs() -> None:
         "catalog-service": ["read_only: true", "tmpfs:", "- /tmp"],
         "search-service": ["read_only: true", "tmpfs:", "- /tmp"],
         "activity-service": ["read_only: true", "tmpfs:", "- /tmp"],
+        "file-service": ["read_only: true", "tmpfs:", "- /tmp"],
         "purge-worker": ["read_only: true", "tmpfs:", "- /tmp"],
         "storage-usage-worker": ["read_only: true", "tmpfs:", "- /tmp"],
     }
@@ -784,8 +785,6 @@ def test_stateless_app_services_use_read_only_rootfs_with_tmpfs() -> None:
         block = service_block(service_name)
         for snippet in snippets:
             assert snippet in block
-
-    assert "read_only: true" not in service_block("file-service")
 
 
 def test_read_only_python_runtimes_disable_bytecode_writes() -> None:
@@ -796,6 +795,7 @@ def test_read_only_python_runtimes_disable_bytecode_writes() -> None:
         "apps/catalog-service/Dockerfile",
         "apps/search-service/Dockerfile",
         "apps/activity-service/Dockerfile",
+        "apps/file-service/Dockerfile",
         "apps/purge-worker/Dockerfile",
         "apps/storage-usage-worker/Dockerfile",
     ]:
