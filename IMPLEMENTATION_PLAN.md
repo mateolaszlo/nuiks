@@ -1213,7 +1213,7 @@ Revision note: replaced hardcoded frontend account-console links with Keycloak-g
 
 ### 6.15.9 Container and Compose hardening
 
-- [ ] Run application containers as non-root users where practical
+- [x] Run application containers as non-root users where practical
 - [ ] Add `read_only: true` to services that do not need a writable filesystem
 - [ ] Add explicit writable temp/cache mounts only where needed
 - [ ] Add `cap_drop: ["ALL"]` where service functionality allows it
@@ -1235,6 +1235,12 @@ Revision note: replaced hardcoded frontend account-console links with Keycloak-g
 - [x] Document `infra/kibana/export.ndjson` as a raw intermediate artifact rather than a retained backup target
 - [x] Document `infra/kibana/studyvault-observability.ndjson` as the normalized repo-safe bootstrap bundle
 - [x] Add smoke coverage for the volume and export retention contract
+
+### 6.15.9.5 Non-root application-container baseline
+
+- [x] Run repo-built application containers as a dedicated non-root UID/GID by default
+- [x] Keep the existing Compose port, healthcheck, and upstream contracts unchanged under the non-root runtime
+- [x] Add smoke coverage proving repo-built application Dockerfiles declare a non-root runtime user
 
 ### 6.15.10 Logging, monitoring, and sensitive-data handling
 
