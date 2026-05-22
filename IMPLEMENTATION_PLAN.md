@@ -1214,8 +1214,8 @@ Revision note: replaced hardcoded frontend account-console links with Keycloak-g
 ### 6.15.9 Container and Compose hardening
 
 - [x] Run application containers as non-root users where practical
-- [ ] Add `read_only: true` to services that do not need a writable filesystem
-- [ ] Add explicit writable temp/cache mounts only where needed
+- [x] Add `read_only: true` to services that do not need a writable filesystem
+- [x] Add explicit writable temp/cache mounts only where needed
 - [ ] Add `cap_drop: ["ALL"]` where service functionality allows it
 - [ ] Add `security_opt: ["no-new-privileges:true"]` where compatible
 - [x] Avoid exposing database, Mongo, MinIO, and internal service ports publicly in production
@@ -1248,6 +1248,12 @@ Revision note: replaced hardcoded frontend account-console links with Keycloak-g
 - [x] Add `/tmp` tmpfs mounts for those stateless containers as the first explicit writable-temp baseline
 - [x] Keep `file-service` out of the read-only set until upload buffering gets a dedicated writable temp/cache contract
 - [x] Add smoke coverage proving the read-only stateless-container contract and bytecode-write suppression
+
+### 6.15.9.7 File-service writable-temp baseline
+
+- [x] Add `read_only: true` to `file-service` while keeping upload buffering functional through `/tmp`
+- [x] Add the explicit `/tmp` writable-temp mount contract for `file-service`
+- [x] Add smoke coverage proving `file-service` joins the read-only+tmpfs set and suppresses bytecode writes
 
 ### 6.15.10 Logging, monitoring, and sensitive-data handling
 
