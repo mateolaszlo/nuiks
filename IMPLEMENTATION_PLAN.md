@@ -1216,8 +1216,8 @@ Revision note: replaced hardcoded frontend account-console links with Keycloak-g
 - [x] Run application containers as non-root users where practical
 - [x] Add `read_only: true` to services that do not need a writable filesystem
 - [x] Add explicit writable temp/cache mounts only where needed
-- [ ] Add `cap_drop: ["ALL"]` where service functionality allows it
-- [ ] Add `security_opt: ["no-new-privileges:true"]` where compatible
+- [x] Add `cap_drop: ["ALL"]` where service functionality allows it
+- [x] Add `security_opt: ["no-new-privileges:true"]` where compatible
 - [x] Avoid exposing database, Mongo, MinIO, and internal service ports publicly in production
 - [x] Keep only nginx or the intended ingress publicly reachable
 - [x] Keep development-only port mappings clearly marked as local-only
@@ -1254,6 +1254,12 @@ Revision note: replaced hardcoded frontend account-console links with Keycloak-g
 - [x] Add `read_only: true` to `file-service` while keeping upload buffering functional through `/tmp`
 - [x] Add the explicit `/tmp` writable-temp mount contract for `file-service`
 - [x] Add smoke coverage proving `file-service` joins the read-only+tmpfs set and suppresses bytecode writes
+
+### 6.15.9.8 Least-privilege baseline for repo-built app containers
+
+- [x] Add `cap_drop: ["ALL"]` to repo-built application containers that already run as non-root and read-only
+- [x] Add `security_opt: ["no-new-privileges:true"]` to those same repo-built application containers
+- [x] Add smoke coverage proving the least-privilege Compose contract for repo-built app containers
 
 ### 6.15.10 Logging, monitoring, and sensitive-data handling
 
