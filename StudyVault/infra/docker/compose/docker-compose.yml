@@ -16,7 +16,10 @@ services:
       interval: 10s
       timeout: 5s
       retries: 15
+    cap_drop: ["ALL"]
     read_only: true
+    security_opt:
+      - no-new-privileges:true
     tmpfs:
       - /tmp
     logging:
@@ -191,7 +194,10 @@ services:
       interval: 10s
       timeout: 5s
       retries: 20
+    cap_drop: ["ALL"]
     read_only: true
+    security_opt:
+      - no-new-privileges:true
     tmpfs:
       - /tmp
     logging:
@@ -220,7 +226,10 @@ services:
       interval: 10s
       timeout: 5s
       retries: 20
+    cap_drop: ["ALL"]
     read_only: true
+    security_opt:
+      - no-new-privileges:true
     tmpfs:
       - /tmp
     logging:
@@ -252,7 +261,10 @@ services:
       interval: 10s
       timeout: 5s
       retries: 20
+    cap_drop: ["ALL"]
     read_only: true
+    security_opt:
+      - no-new-privileges:true
     tmpfs:
       - /tmp
     logging:
@@ -292,7 +304,10 @@ services:
       interval: 10s
       timeout: 5s
       retries: 20
+    cap_drop: ["ALL"]
     read_only: true
+    security_opt:
+      - no-new-privileges:true
     tmpfs:
       - /tmp
     logging:
@@ -319,8 +334,11 @@ services:
         condition: service_healthy
       search-service:
         condition: service_healthy
+    cap_drop: ["ALL"]
     read_only: true
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     tmpfs:
       - /tmp
     logging:
@@ -345,8 +363,11 @@ services:
         condition: service_healthy
       elasticsearch:
         condition: service_healthy
+    cap_drop: ["ALL"]
     read_only: true
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     tmpfs:
       - /tmp
     logging:

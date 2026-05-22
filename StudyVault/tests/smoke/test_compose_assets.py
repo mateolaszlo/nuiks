@@ -787,6 +787,31 @@ def test_stateless_app_services_use_read_only_rootfs_with_tmpfs() -> None:
             assert snippet in block
 
 
+def test_repo_built_app_services_use_least_privilege_container_settings() -> None:
+    project_root = Path(__file__).resolve().parents[2]
+    compose_contents = (project_root / "infra" / "docker" / "compose" / "docker-compose.yml").read_text()
+
+    def service_block(service_name: str) -> str:
+        match = re.search(rf"^  {re.escape(service_name)}:\n(?P<body>(?:^(?:    ).*\n?)*)", compose_contents, re.MULTILINE)
+        assert match is not None
+        return match.group("body")
+
+    expected_contracts = {
+        "frontend": ['cap_drop: ["ALL"]', "security_opt:", "- no-new-privileges:true"],
+        "catalog-service": ['cap_drop: ["ALL"]', "security_opt:", "- no-new-privileges:true"],
+        "search-service": ['cap_drop: ["ALL"]', "security_opt:", "- no-new-privileges:true"],
+        "activity-service": ['cap_drop: ["ALL"]', "security_opt:", "- no-new-privileges:true"],
+        "file-service": ['cap_drop: ["ALL"]', "security_opt:", "- no-new-privileges:true"],
+        "purge-worker": ['cap_drop: ["ALL"]', "security_opt:", "- no-new-privileges:true"],
+        "storage-usage-worker": ['cap_drop: ["ALL"]', "security_opt:", "- no-new-privileges:true"],
+    }
+
+    for service_name, snippets in expected_contracts.items():
+        block = service_block(service_name)
+        for snippet in snippets:
+            assert snippet in block
+
+
 def test_read_only_python_runtimes_disable_bytecode_writes() -> None:
     project_root = Path(__file__).resolve().parents[2]
 
