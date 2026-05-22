@@ -646,7 +646,7 @@ def test_compose_healthchecks_stay_container_local() -> None:
     deployment_doc = (project_root / "docs" / "deployment.md").read_text()
     healthcheck_lines = [line.strip() for line in compose_contents.splitlines() if "test:" in line]
 
-    assert 'wget -q -O - http://127.0.0.1:4173/' in compose_contents
+    assert "python -c \\\"import urllib.request; urllib.request.urlopen('http://127.0.0.1:4173/')\\\"" in compose_contents
     assert 'wget -q -O - http://127.0.0.1/' in compose_contents
     assert "pg_isready -U studyvault -d studyvault" in compose_contents
     assert "mongosh --quiet --eval 'db.adminCommand({ ping: 1 })'" in compose_contents
@@ -723,18 +723,41 @@ def test_frontend_runtime_image_is_static_non_node_runtime() -> None:
     assert "FROM node:20-alpine AS build" in dockerfile
     assert "FROM python:3.12-slim" in dockerfile
     assert "apt-get upgrade -y" in dockerfile
-    assert "COPY --from=build /app/dist /usr/share/nginx/html" in dockerfile
-    assert "COPY apps/frontend/serve_dist.py /app/serve_dist.py" in dockerfile
+    assert 'useradd --system --uid "${APP_UID}" --gid "${APP_GID}"' in dockerfile
+    assert "USER 10001:10001" in dockerfile
+    assert "COPY --from=build --chown=${APP_UID}:${APP_GID} /app/dist /usr/share/nginx/html" in dockerfile
+    assert "COPY --chown=${APP_UID}:${APP_GID} apps/frontend/serve_dist.py /app/serve_dist.py" in dockerfile
     assert 'CMD ["npm", "run", "preview", "--", "--host", "0.0.0.0", "--port", "4173"]' not in dockerfile
     assert 'CMD ["python", "/app/serve_dist.py"]' in dockerfile
     assert "EXPOSE 4173" in dockerfile
     assert "ThreadingHTTPServer" in serve_dist
     assert 'PORT = int(os.environ.get("PORT", "4173"))' in serve_dist
     assert 'self.path = "/index.html"' in serve_dist
-    assert 'test: ["CMD-SHELL", "wget -q -O - http://127.0.0.1:4173/ >/dev/null 2>&1 || exit 1"]' in compose_contents
+    assert 'test: ["CMD-SHELL", "python -c \\"import urllib.request; urllib.request.urlopen(\'http://127.0.0.1:4173/\')\\""]' in compose_contents
     assert "set $frontend_upstream http://frontend:4173;" in (
         project_root / "infra" / "nginx" / "nginx.conf.template"
     ).read_text()
+
+
+def test_repo_built_application_dockerfiles_run_as_non_root() -> None:
+    project_root = Path(__file__).resolve().parents[2]
+
+    dockerfiles = [
+        project_root / "apps" / "activity-service" / "Dockerfile",
+        project_root / "apps" / "catalog-service" / "Dockerfile",
+        project_root / "apps" / "search-service" / "Dockerfile",
+        project_root / "apps" / "file-service" / "Dockerfile",
+        project_root / "apps" / "purge-worker" / "Dockerfile",
+        project_root / "apps" / "storage-usage-worker" / "Dockerfile",
+        project_root / "apps" / "frontend" / "Dockerfile",
+    ]
+
+    for dockerfile_path in dockerfiles:
+        contents = dockerfile_path.read_text()
+        assert "ARG APP_UID=10001" in contents
+        assert "ARG APP_GID=10001" in contents
+        assert 'useradd --system --uid "${APP_UID}" --gid "${APP_GID}"' in contents
+        assert "USER 10001:10001" in contents
 
 
 def test_docs_classify_persistent_volume_and_export_retention() -> None:

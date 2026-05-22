@@ -1,14 +1,22 @@
 FROM python:3.12-slim
 
+ARG APP_UID=10001
+ARG APP_GID=10001
+
 WORKDIR /app
 
 COPY requirements.txt ./requirements.txt
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY packages/backend-common /app/packages/backend-common
-COPY apps/purge-worker /app/apps/purge-worker
+RUN groupadd --system --gid "${APP_GID}" studyvault \
+    && useradd --system --uid "${APP_UID}" --gid "${APP_GID}" --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin studyvault
+
+COPY --chown=${APP_UID}:${APP_GID} packages/backend-common /app/packages/backend-common
+COPY --chown=${APP_UID}:${APP_GID} apps/purge-worker /app/apps/purge-worker
 
 ENV PYTHONPATH=/app/packages/backend-common:/app/apps/purge-worker
 WORKDIR /app/apps/purge-worker
+
+USER 10001:10001
 
 CMD ["python", "-m", "app.main"]
