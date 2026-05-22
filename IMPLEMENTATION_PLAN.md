@@ -1242,6 +1242,13 @@ Revision note: replaced hardcoded frontend account-console links with Keycloak-g
 - [x] Keep the existing Compose port, healthcheck, and upstream contracts unchanged under the non-root runtime
 - [x] Add smoke coverage proving repo-built application Dockerfiles declare a non-root runtime user
 
+### 6.15.9.6 Read-only stateless app-container baseline
+
+- [x] Add `read_only: true` to stateless repo-built app containers that do not need a writable root filesystem
+- [x] Add `/tmp` tmpfs mounts for those stateless containers as the first explicit writable-temp baseline
+- [x] Keep `file-service` out of the read-only set until upload buffering gets a dedicated writable temp/cache contract
+- [x] Add smoke coverage proving the read-only stateless-container contract and bytecode-write suppression
+
 ### 6.15.10 Logging, monitoring, and sensitive-data handling
 
 - [x] Define which logs are safe for local troubleshooting and which logs are sensitive
