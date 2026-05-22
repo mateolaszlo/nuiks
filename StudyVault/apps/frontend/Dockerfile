@@ -27,6 +27,7 @@ RUN groupadd --system --gid "${APP_GID}" studyvault \
 
 COPY --chown=${APP_UID}:${APP_GID} apps/frontend/serve_dist.py /app/serve_dist.py
 COPY --from=build --chown=${APP_UID}:${APP_GID} /app/dist /usr/share/nginx/html
+ENV PYTHONDONTWRITEBYTECODE=1
 
 EXPOSE 4173
 

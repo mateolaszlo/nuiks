@@ -14,6 +14,7 @@ RUN groupadd --system --gid "${APP_GID}" studyvault \
 COPY --chown=${APP_UID}:${APP_GID} packages/backend-common /app/packages/backend-common
 COPY --chown=${APP_UID}:${APP_GID} apps/search-service /app/apps/search-service
 
+ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONPATH=/app/packages/backend-common:/app/apps/search-service
 WORKDIR /app/apps/search-service
 

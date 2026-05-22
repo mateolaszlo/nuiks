@@ -5,6 +5,7 @@ import os
 import subprocess
 import tempfile
 import importlib.util
+import re
 from pathlib import Path
 
 from studyvault_backend_common.versioning import derive_public_origin_and_hosts
@@ -727,6 +728,7 @@ def test_frontend_runtime_image_is_static_non_node_runtime() -> None:
     assert "USER 10001:10001" in dockerfile
     assert "COPY --from=build --chown=${APP_UID}:${APP_GID} /app/dist /usr/share/nginx/html" in dockerfile
     assert "COPY --chown=${APP_UID}:${APP_GID} apps/frontend/serve_dist.py /app/serve_dist.py" in dockerfile
+    assert "ENV PYTHONDONTWRITEBYTECODE=1" in dockerfile
     assert 'CMD ["npm", "run", "preview", "--", "--host", "0.0.0.0", "--port", "4173"]' not in dockerfile
     assert 'CMD ["python", "/app/serve_dist.py"]' in dockerfile
     assert "EXPOSE 4173" in dockerfile
@@ -758,6 +760,47 @@ def test_repo_built_application_dockerfiles_run_as_non_root() -> None:
         assert "ARG APP_GID=10001" in contents
         assert 'useradd --system --uid "${APP_UID}" --gid "${APP_GID}"' in contents
         assert "USER 10001:10001" in contents
+
+
+def test_stateless_app_services_use_read_only_rootfs_with_tmpfs() -> None:
+    project_root = Path(__file__).resolve().parents[2]
+    compose_contents = (project_root / "infra" / "docker" / "compose" / "docker-compose.yml").read_text()
+
+    def service_block(service_name: str) -> str:
+        match = re.search(rf"^  {re.escape(service_name)}:\n(?P<body>(?:^(?:    ).*\n?)*)", compose_contents, re.MULTILINE)
+        assert match is not None
+        return match.group("body")
+
+    expected_contracts = {
+        "frontend": ["read_only: true", "tmpfs:", "- /tmp"],
+        "catalog-service": ["read_only: true", "tmpfs:", "- /tmp"],
+        "search-service": ["read_only: true", "tmpfs:", "- /tmp"],
+        "activity-service": ["read_only: true", "tmpfs:", "- /tmp"],
+        "purge-worker": ["read_only: true", "tmpfs:", "- /tmp"],
+        "storage-usage-worker": ["read_only: true", "tmpfs:", "- /tmp"],
+    }
+
+    for service_name, snippets in expected_contracts.items():
+        block = service_block(service_name)
+        for snippet in snippets:
+            assert snippet in block
+
+    assert "read_only: true" not in service_block("file-service")
+
+
+def test_read_only_python_runtimes_disable_bytecode_writes() -> None:
+    project_root = Path(__file__).resolve().parents[2]
+
+    for relative_path in [
+        "apps/frontend/Dockerfile",
+        "apps/catalog-service/Dockerfile",
+        "apps/search-service/Dockerfile",
+        "apps/activity-service/Dockerfile",
+        "apps/purge-worker/Dockerfile",
+        "apps/storage-usage-worker/Dockerfile",
+    ]:
+        contents = (project_root / relative_path).read_text()
+        assert "ENV PYTHONDONTWRITEBYTECODE=1" in contents
 
 
 def test_docs_classify_persistent_volume_and_export_retention() -> None:
