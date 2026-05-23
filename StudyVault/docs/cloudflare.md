@@ -29,7 +29,7 @@ Repository-side requirements:
    - `CLOUDFLARE_API_TOKEN`
    - `CLOUDFLARE_ACCOUNT_ID`
    - `CLOUDFLARE_PROJECT_NAME`
-3. Keep the repo-root `cd-dashboard/` directory in the same repository. The workflow renders `cd-dashboard/index.html` from sanitized run state and uploads that directory directly to Pages with `wrangler pages deploy`.
+3. Keep the repo-root `cd-dashboard/` directory in the same repository. The workflow uploads per-job sanitized summary artifacts, renders `cd-dashboard/index.html` from those summaries, and then uploads that directory directly to Pages with `wrangler pages deploy`.
 
 Cloudflare-side requirements:
 
@@ -43,6 +43,8 @@ Branch behavior:
 3. Pull requests do not deploy the dashboard.
 
 The workflow now uses the Wrangler CLI directly instead of `cloudflare/pages-action`. That keeps the deployment path on reviewed direct tool invocations and avoids the deprecated Wrangler v2 dependency chain pulled in by the older GitHub Action.
+
+The dashboard now shows step-level status, pytest totals, Playwright E2E titles, and sanitized Trivy counts per image. The dashboard never exposes raw failure text, stack traces, container logs, or CVE/package details.
 
 ## Custom Subdomain for the Dashboard
 

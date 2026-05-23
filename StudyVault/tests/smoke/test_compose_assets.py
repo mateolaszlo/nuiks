@@ -679,6 +679,8 @@ def test_ci_workflow_runs_gitleaks_before_heavier_jobs() -> None:
     assert "actions/checkout@v6" in workflow
     assert "actions/setup-python@v6" in workflow
     assert "actions/setup-node@v6" in workflow
+    assert "actions/upload-artifact@v4" in workflow
+    assert "actions/download-artifact@v4" in workflow
     assert "gitleaks/gitleaks-action" not in workflow
     assert "curl -sSL https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz" in workflow
     assert "--log-opts=\"$scan_range\"" in workflow
@@ -700,7 +702,18 @@ def test_ci_workflow_runs_gitleaks_before_heavier_jobs() -> None:
     assert 'docker compose --profile local-minio --env-file .env.example -f infra/docker/compose/docker-compose.yml images -q "$service"' not in workflow
     assert "aquasec/trivy:0.67.2" in workflow
     assert "image --scanners vuln --skip-version-check --severity HIGH,CRITICAL --ignore-unfixed" in workflow
+    assert '--format json --output "/results/${image_name}.json"' in workflow
+    assert "--trivy-dir \"$GITHUB_WORKSPACE/dashboard-summaries/trivy\"" in workflow
     assert "needs:\n      - secret-scan\n      - dependency-scan\n      - image-scan" in workflow
+    assert "--junitxml=\"$GITHUB_WORKSPACE/dashboard-summaries/pytest-testing.xml\"" in workflow
+    assert "--junitxml=\"$GITHUB_WORKSPACE/dashboard-summaries/pytest-full.xml\"" in workflow
+    assert "PLAYWRIGHT_JSON_REPORT_PATH: ${{ github.workspace }}/dashboard-summaries/playwright-report.json" in workflow
+    assert "cd-dashboard/build_job_summary.py" in workflow
+    assert "dashboard-summary-secret-scan" in workflow
+    assert "dashboard-summary-dependency-scan" in workflow
+    assert "dashboard-summary-image-scan" in workflow
+    assert "dashboard-summary-pytest" in workflow
+    assert "dashboard-summary-full-test" in workflow
     assert "aquasecurity/trivy-action" not in workflow
     assert "github/codeql-action" not in workflow
     assert "uses: actions/" in workflow
@@ -712,7 +725,9 @@ def test_ci_workflow_runs_gitleaks_before_heavier_jobs() -> None:
     assert 'interval: "weekly"' in dependabot_config
     assert 'open-pull-requests-limit: 5' in dependabot_config
     assert "StudyVault CI uses only first-party GitHub-maintained actions" in security_doc
-    assert "Cloudflare Pages dashboard deployment all run through reviewed direct tool invocations" in security_doc
+    assert "`actions/upload-artifact`" in security_doc
+    assert "`actions/download-artifact`" in security_doc
+    assert "Cloudflare Pages dashboard deployment still runs through a reviewed direct Wrangler CLI invocation" in security_doc
     assert "require an explicit review before introducing any third-party `uses:` action into the workflow" in security_doc
 
 
@@ -725,7 +740,9 @@ def test_ci_workflow_deploys_sanitized_cloudflare_dashboard_on_push_branches() -
     assert "dashboard-deploy:" in workflow
     assert "if: always() && github.event_name == 'push' && (github.ref == 'refs/heads/testing' || github.ref == 'refs/heads/main')" in workflow
     assert "needs:\n      - secret-scan\n      - dependency-scan\n      - image-scan\n      - pytest\n      - full-test" in workflow
-    assert "python3 cd-dashboard/render_dashboard.py --output cd-dashboard/index.html" in workflow
+    assert "pattern: dashboard-summary-*" in workflow
+    assert "merge-multiple: true" in workflow
+    assert "--summary-dir dashboard-summaries --output cd-dashboard/index.html" in workflow
     assert 'node-version: "20"' in workflow
     assert "CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}" in workflow
     assert "CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}" in workflow
@@ -739,6 +756,8 @@ def test_ci_workflow_deploys_sanitized_cloudflare_dashboard_on_push_branches() -
     assert "A `push` to `testing` publishes the latest preview dashboard for the `testing` branch." in cloudflare_doc
     assert "Pull requests do not deploy the dashboard." in cloudflare_doc
     assert "The workflow now uses the Wrangler CLI directly instead of `cloudflare/pages-action`." in cloudflare_doc
+    assert "step-level status, pytest totals, Playwright E2E titles, and sanitized Trivy counts" in cloudflare_doc
+    assert "The dashboard never exposes raw failure text, stack traces, container logs, or CVE/package details." in cloudflare_doc
     assert "The professor-facing dashboard can live on a custom subdomain such as `tests.example.com`." in cloudflare_doc
     assert "Keep the `*.pages.dev` URL active as a fallback" in cloudflare_doc
 
@@ -748,6 +767,7 @@ def test_cloudflare_dashboard_assets_and_renderer_stay_sanitized() -> None:
     dashboard_root = repo_root / "cd-dashboard"
     middleware = (dashboard_root / "functions" / "_middleware.js").read_text()
     renderer = (dashboard_root / "render_dashboard.py").read_text()
+    summary_builder = (dashboard_root / "build_job_summary.py").read_text()
 
     assert "BASIC_USER" in middleware
     assert "BASIC_PASS" in middleware
@@ -756,13 +776,19 @@ def test_cloudflare_dashboard_assets_and_renderer_stay_sanitized() -> None:
     assert "Raw logs" not in middleware
     assert "html.escape" in renderer
     assert "Sanitized latest-run summary" in renderer
-    assert "does not publish raw test output, stack traces, service logs, or infrastructure addresses" in renderer
+    assert "step and test status without publishing failure reasons, stack traces, service logs, or infrastructure addresses" in renderer
+    assert "--summary-dir" in renderer
+    assert "parse_trivy_summary" in summary_builder
+    assert "parse_playwright_summary" in summary_builder
+    assert "parse_junit_summary" in summary_builder
     assert "GITHUB_TOKEN" not in renderer
     assert "docker compose" not in renderer
     assert "localhost:8080" not in renderer
 
     with tempfile.TemporaryDirectory() as temp_dir:
         output_path = Path(temp_dir) / "index.html"
+        summary_dir = Path(temp_dir) / "summaries"
+        summary_dir.mkdir()
         env = os.environ.copy()
         env.update(
             {
@@ -772,19 +798,84 @@ def test_cloudflare_dashboard_assets_and_renderer_stay_sanitized() -> None:
                 "DASHBOARD_DEPLOY_TIME": "2026-05-22 10:00:00 UTC",
                 "DASHBOARD_COMMIT_SHA": "abc1234",
                 "DASHBOARD_COMMIT_MESSAGE": "Sanitize <script>alert(1)</script>",
-                "STAGE_SECRET_SCAN": "success",
-                "STAGE_DEPENDENCY_SCAN": "failure",
-                "STAGE_IMAGE_SCAN": "skipped",
-                "STAGE_PYTEST": "success",
-                "STAGE_FRONTEND_BUILD": "not_run",
-                "STAGE_FRONTEND_BUNDLE_SECURITY": "not_run",
-                "STAGE_COMPOSE_VALIDATION": "not_run",
-                "STAGE_RUNTIME_SMOKE": "not_run",
-                "STAGE_PLAYWRIGHT_E2E": "not_run",
             }
         )
+
+        summaries = {
+            "secret_scan.json": {
+                "job_key": "secret_scan",
+                "job_label": "Secret scan",
+                "status": "passed",
+                "steps": [
+                    {"label": "actions/checkout@v6", "status": "passed"},
+                    {"label": "Install gitleaks", "status": "passed"},
+                    {"label": "Run gitleaks", "status": "passed"},
+                ],
+            },
+            "dependency_scan.json": {
+                "job_key": "dependency_scan",
+                "job_label": "Dependency scan",
+                "status": "failed",
+                "reason": "keep this hidden",
+                "steps": [
+                    {"label": "Run pip-audit", "status": "failed"},
+                    {"label": "Run frontend dependency audit", "status": "passed"},
+                ],
+            },
+            "image_scan.json": {
+                "job_key": "image_scan",
+                "job_label": "Image scan",
+                "status": "passed",
+                "steps": [
+                    {"label": "Build repo-owned images for scanning", "status": "passed"},
+                    {"label": "Run Trivy image scan", "status": "passed"},
+                ],
+                "trivy_summary": {
+                    "images": [
+                        {"image": "compose-frontend", "status": "passed", "high_count": 0, "critical_count": 0},
+                        {"image": "compose-file-service", "status": "failed", "high_count": 1, "critical_count": 0},
+                    ]
+                },
+            },
+            "pytest.json": {
+                "job_key": "pytest",
+                "job_label": "Pytest",
+                "status": "passed",
+                "steps": [
+                    {"label": "Run pytest", "status": "passed"},
+                ],
+                "pytest_summary": {"passed": 413, "failed": 0, "skipped": 2, "errors": 0, "total": 415},
+            },
+            "full_test.json": {
+                "job_key": "full_test",
+                "job_label": "Full test",
+                "status": "failed",
+                "steps": [
+                    {"label": "Run frontend E2E", "status": "failed"},
+                    {"label": "Stop StudyVault stack", "status": "passed"},
+                ],
+                "pytest_summary": {"passed": 413, "failed": 0, "skipped": 2, "errors": 0, "total": 415},
+                "playwright_summary": {
+                    "totals": {"passed": 31, "failed": 1, "skipped": 0, "not_run": 0, "total": 32},
+                    "tests": [
+                        {"title": "authenticated drive workspace › refresh keeps the existing authenticated session", "status": "passed"},
+                        {"title": "authenticated admin recovery › temporary password notice is shown once and can be dismissed", "status": "failed"},
+                    ],
+                },
+            },
+        }
+        for filename, payload in summaries.items():
+            (summary_dir / filename).write_text(json.dumps(payload), encoding="utf-8")
+
         result = subprocess.run(
-            ["python3", str(dashboard_root / "render_dashboard.py"), "--output", str(output_path)],
+            [
+                "python3",
+                str(dashboard_root / "render_dashboard.py"),
+                "--summary-dir",
+                str(summary_dir),
+                "--output",
+                str(output_path),
+            ],
             cwd=repo_root,
             capture_output=True,
             text=True,
@@ -798,8 +889,17 @@ def test_cloudflare_dashboard_assets_and_renderer_stay_sanitized() -> None:
         assert "<script>alert(1)</script>" not in rendered
         assert "Secret scan" in rendered
         assert "Dependency scan" in rendered
+        assert "actions/checkout@v6" in rendered
+        assert "Run gitleaks" in rendered
+        assert "Pytest summary" in rendered
+        assert "Passed: <strong>413</strong>" in rendered
+        assert "Playwright E2E" in rendered
+        assert "temporary password notice is shown once and can be dismissed" in rendered
+        assert "compose-file-service" in rendered
+        assert "HIGH 1 / CRITICAL 0" in rendered
         assert "Passed" in rendered
         assert "Failed" in rendered
+        assert "keep this hidden" not in rendered
         assert "docker compose" not in rendered
         assert "http://localhost:8080" not in rendered
 

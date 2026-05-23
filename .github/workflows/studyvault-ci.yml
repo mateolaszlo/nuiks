@@ -22,17 +22,20 @@ jobs:
   secret-scan:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - id: checkout
+        uses: actions/checkout@v6
         with:
           fetch-depth: 0
 
       - name: Install gitleaks
+        id: install_gitleaks
         run: |
           curl -sSL https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz -o /tmp/gitleaks.tar.gz
           tar -xzf /tmp/gitleaks.tar.gz -C /tmp
           chmod +x /tmp/gitleaks
 
       - name: Run gitleaks
+        id: run_gitleaks
         env:
           PUSH_BASE_SHA: ${{ github.event.before }}
           PUSH_HEAD_SHA: ${{ github.sha }}
@@ -52,6 +55,25 @@ jobs:
 
           /tmp/gitleaks git . --config .gitleaks.toml --redact --exit-code 2 --log-opts="$scan_range"
 
+      - name: Build secret-scan dashboard summary
+        if: always()
+        run: |
+          python3 cd-dashboard/build_job_summary.py \
+            --job-key secret_scan \
+            --job-label "Secret scan" \
+            --output "$RUNNER_TEMP/dashboard-summary-secret-scan.json" \
+            --step "actions/checkout@v6=${{ steps.checkout.outcome }}" \
+            --step "Install gitleaks=${{ steps.install_gitleaks.outcome }}" \
+            --step "Run gitleaks=${{ steps.run_gitleaks.outcome }}"
+
+      - name: Upload secret-scan dashboard summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dashboard-summary-secret-scan
+          path: ${{ runner.temp }}/dashboard-summary-secret-scan.json
+          if-no-files-found: error
+
   dependency-scan:
     runs-on: ubuntu-latest
     needs: secret-scan
@@ -59,39 +81,83 @@ jobs:
       run:
         working-directory: StudyVault
     steps:
-      - uses: actions/checkout@v6
+      - id: checkout
+        uses: actions/checkout@v6
 
-      - uses: actions/setup-python@v6
+      - id: setup_python
+        uses: actions/setup-python@v6
         with:
           python-version: "3.12"
 
       - name: Create StudyVault virtualenv
+        id: create_venv
         run: |
           python -m venv .venv
           .venv/bin/python -m pip install --upgrade pip
 
       - name: Install Python dependencies
+        id: install_python_deps
         run: .venv/bin/pip install -r requirements.txt
 
       - name: Install pip-audit
+        id: install_pip_audit
         run: .venv/bin/pip install pip-audit
 
       - name: Run pip-audit
+        id: run_pip_audit
+        continue-on-error: true
         run: .venv/bin/pip-audit -r requirements.txt
 
-      - uses: actions/setup-node@v6
+      - id: setup_node
+        uses: actions/setup-node@v6
         with:
           node-version: "20"
           cache: "npm"
           cache-dependency-path: StudyVault/apps/frontend/package-lock.json
 
       - name: Install frontend dependencies
+        id: install_frontend_deps
         working-directory: StudyVault/apps/frontend
         run: npm ci
 
       - name: Run frontend dependency audit
+        id: run_frontend_audit
+        continue-on-error: true
         working-directory: StudyVault/apps/frontend
         run: npm audit --omit=dev --audit-level=high
+
+      - name: Build dependency-scan dashboard summary
+        if: always()
+        run: |
+          python3 ../cd-dashboard/build_job_summary.py \
+            --job-key dependency_scan \
+            --job-label "Dependency scan" \
+            --output "$RUNNER_TEMP/dashboard-summary-dependency-scan.json" \
+            --step "actions/checkout@v6=${{ steps.checkout.outcome }}" \
+            --step "actions/setup-python@v6=${{ steps.setup_python.outcome }}" \
+            --step "Create StudyVault virtualenv=${{ steps.create_venv.outcome }}" \
+            --step "Install Python dependencies=${{ steps.install_python_deps.outcome }}" \
+            --step "Install pip-audit=${{ steps.install_pip_audit.outcome }}" \
+            --step "Run pip-audit=${{ steps.run_pip_audit.outcome }}" \
+            --step "actions/setup-node@v6=${{ steps.setup_node.outcome }}" \
+            --step "Install frontend dependencies=${{ steps.install_frontend_deps.outcome }}" \
+            --step "Run frontend dependency audit=${{ steps.run_frontend_audit.outcome }}"
+
+      - name: Upload dependency-scan dashboard summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dashboard-summary-dependency-scan
+          path: ${{ runner.temp }}/dashboard-summary-dependency-scan.json
+          if-no-files-found: error
+
+      - name: Enforce dependency-scan success
+        if: always()
+        run: |
+          if [ "${{ steps.run_pip_audit.outcome }}" != "success" ] || [ "${{ steps.run_frontend_audit.outcome }}" != "success" ]; then
+            echo "One or more dependency scans failed."
+            exit 1
+          fi
 
   image-scan:
     runs-on: ubuntu-latest
@@ -100,26 +166,60 @@ jobs:
       run:
         working-directory: StudyVault
     steps:
-      - uses: actions/checkout@v6
+      - id: checkout
+        uses: actions/checkout@v6
 
       - name: Build repo-owned images for scanning
+        id: build_images
         run: >
           docker compose --profile local-minio --env-file .env.example
           -f infra/docker/compose/docker-compose.yml
           build frontend catalog-service search-service activity-service file-service purge-worker storage-usage-worker
 
       - name: Run Trivy image scan
+        id: run_trivy
         run: |
+          mkdir -p "$GITHUB_WORKSPACE/dashboard-summaries/trivy"
+          trivy_failed=0
           for image_name in compose-frontend compose-catalog-service compose-search-service compose-activity-service compose-file-service compose-purge-worker compose-storage-usage-worker; do
             if ! docker compose --profile local-minio --env-file .env.example -f infra/docker/compose/docker-compose.yml config --images | grep -Fxq "$image_name"; then
               echo "Missing configured image for $image_name" >&2
               exit 1
             fi
-            docker run --rm \
+            if ! docker run --rm \
               -v /var/run/docker.sock:/var/run/docker.sock \
+              -v "$GITHUB_WORKSPACE/dashboard-summaries/trivy:/results" \
               aquasec/trivy:0.67.2 \
-              image --scanners vuln --skip-version-check --severity HIGH,CRITICAL --ignore-unfixed "$image_name"
+              image --scanners vuln --skip-version-check --severity HIGH,CRITICAL --ignore-unfixed \
+              --format json --output "/results/${image_name}.json" "$image_name"; then
+              trivy_failed=1
+            fi
           done
+          if [ "$trivy_failed" -ne 0 ]; then
+            exit 1
+          fi
+
+      - name: Build image-scan dashboard summary
+        if: always()
+        run: |
+          python3 ../cd-dashboard/build_job_summary.py \
+            --job-key image_scan \
+            --job-label "Image scan" \
+            --output "$RUNNER_TEMP/dashboard-summary-image-scan.json" \
+            --trivy-dir "$GITHUB_WORKSPACE/dashboard-summaries/trivy" \
+            --step "actions/checkout@v6=${{ steps.checkout.outcome }}" \
+            --step "Build repo-owned images for scanning=${{ steps.build_images.outcome }}" \
+            --step "Run Trivy image scan=${{ steps.run_trivy.outcome }}"
+
+      - name: Upload image-scan dashboard summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dashboard-summary-image-scan
+          path: |
+            ${{ runner.temp }}/dashboard-summary-image-scan.json
+            ${{ github.workspace }}/dashboard-summaries/trivy
+          if-no-files-found: error
 
   pytest:
     if: github.event_name == 'push' && github.ref == 'refs/heads/testing'
@@ -128,35 +228,58 @@ jobs:
       - secret-scan
       - dependency-scan
       - image-scan
-    outputs:
-      pytest_status: ${{ steps.collect_statuses.outputs.pytest }}
     defaults:
       run:
         working-directory: StudyVault
     steps:
-      - uses: actions/checkout@v6
+      - id: checkout
+        uses: actions/checkout@v6
 
-      - uses: actions/setup-python@v6
+      - id: setup_python
+        uses: actions/setup-python@v6
         with:
           python-version: "3.12"
 
       - name: Create StudyVault virtualenv
+        id: create_venv
         run: |
           python -m venv .venv
           .venv/bin/python -m pip install --upgrade pip
 
       - name: Install Python dependencies
+        id: install_python_deps
         run: .venv/bin/pip install -r requirements.txt
 
       - name: Run pytest
         id: run_pytest
         continue-on-error: true
-        run: PYTHONPATH=. .venv/bin/pytest -q
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/dashboard-summaries"
+          PYTHONPATH=. .venv/bin/pytest -q --junitxml="$GITHUB_WORKSPACE/dashboard-summaries/pytest-testing.xml"
 
-      - name: Collect pytest status
-        id: collect_statuses
+      - name: Build pytest dashboard summary
         if: always()
-        run: echo "pytest=${{ steps.run_pytest.outcome }}" >> "$GITHUB_OUTPUT"
+        run: |
+          python3 ../cd-dashboard/build_job_summary.py \
+            --job-key pytest \
+            --job-label "Pytest" \
+            --output "$RUNNER_TEMP/dashboard-summary-pytest.json" \
+            --pytest-junit "$GITHUB_WORKSPACE/dashboard-summaries/pytest-testing.xml" \
+            --step "actions/checkout@v6=${{ steps.checkout.outcome }}" \
+            --step "actions/setup-python@v6=${{ steps.setup_python.outcome }}" \
+            --step "Create StudyVault virtualenv=${{ steps.create_venv.outcome }}" \
+            --step "Install Python dependencies=${{ steps.install_python_deps.outcome }}" \
+            --step "Run pytest=${{ steps.run_pytest.outcome }}"
+
+      - name: Upload pytest dashboard summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dashboard-summary-pytest
+          path: |
+            ${{ runner.temp }}/dashboard-summary-pytest.json
+            ${{ github.workspace }}/dashboard-summaries/pytest-testing.xml
+          if-no-files-found: error
 
       - name: Enforce pytest success
         if: always()
@@ -173,43 +296,44 @@ jobs:
       - secret-scan
       - dependency-scan
       - image-scan
-    outputs:
-      pytest_status: ${{ steps.collect_statuses.outputs.pytest }}
-      frontend_build_status: ${{ steps.collect_statuses.outputs.frontend_build }}
-      frontend_bundle_security_status: ${{ steps.collect_statuses.outputs.frontend_bundle_security }}
-      compose_validation_status: ${{ steps.collect_statuses.outputs.compose_validation }}
-      runtime_smoke_status: ${{ steps.collect_statuses.outputs.runtime_smoke }}
-      playwright_e2e_status: ${{ steps.collect_statuses.outputs.playwright_e2e }}
     defaults:
       run:
         working-directory: StudyVault
     steps:
-      - uses: actions/checkout@v6
+      - id: checkout
+        uses: actions/checkout@v6
 
-      - uses: actions/setup-python@v6
+      - id: setup_python
+        uses: actions/setup-python@v6
         with:
           python-version: "3.12"
 
       - name: Create StudyVault virtualenv
+        id: create_venv
         run: |
           python -m venv .venv
           .venv/bin/python -m pip install --upgrade pip
 
       - name: Install Python dependencies
+        id: install_python_deps
         run: .venv/bin/pip install -r requirements.txt
 
       - name: Run pytest
         id: run_pytest
         continue-on-error: true
-        run: PYTHONPATH=. .venv/bin/pytest -q
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/dashboard-summaries"
+          PYTHONPATH=. .venv/bin/pytest -q --junitxml="$GITHUB_WORKSPACE/dashboard-summaries/pytest-full.xml"
 
-      - uses: actions/setup-node@v6
+      - id: setup_node
+        uses: actions/setup-node@v6
         with:
           node-version: "20"
           cache: "npm"
           cache-dependency-path: StudyVault/apps/frontend/package-lock.json
 
       - name: Install frontend dependencies
+        id: install_frontend_deps
         working-directory: StudyVault/apps/frontend
         run: npm ci
 
@@ -254,40 +378,16 @@ jobs:
         env:
           PLAYWRIGHT_BASE_URL: http://localhost:8080
           ELASTICSEARCH_URL: http://localhost:9200
+          PLAYWRIGHT_JSON_REPORT_PATH: ${{ github.workspace }}/dashboard-summaries/playwright-report.json
         run: npm run test:e2e
 
-      - name: Collect full-test statuses
-        id: collect_statuses
-        if: always()
-        run: |
-          echo "pytest=${{ steps.run_pytest.outcome }}" >> "$GITHUB_OUTPUT"
-          echo "frontend_build=${{ steps.build_frontend.outcome }}" >> "$GITHUB_OUTPUT"
-          echo "frontend_bundle_security=${{ steps.scan_frontend_bundle.outcome }}" >> "$GITHUB_OUTPUT"
-          echo "compose_validation=${{ steps.validate_compose.outcome }}" >> "$GITHUB_OUTPUT"
-          if [ "${{ steps.start_stack.outcome }}" = "success" ] && [ "${{ steps.run_runtime_smoke.outcome }}" = "success" ]; then
-            echo "runtime_smoke=success" >> "$GITHUB_OUTPUT"
-          elif [ "${{ steps.start_stack.outcome }}" = "skipped" ] && [ "${{ steps.run_runtime_smoke.outcome }}" = "skipped" ]; then
-            echo "runtime_smoke=skipped" >> "$GITHUB_OUTPUT"
-          else
-            echo "runtime_smoke=failure" >> "$GITHUB_OUTPUT"
-          fi
-          if [ "${{ github.event_name }}" = "push" ] && [ "${{ github.ref }}" = "refs/heads/main" ]; then
-            if [ "${{ steps.install_playwright.outcome }}" = "success" ] && [ "${{ steps.run_playwright.outcome }}" = "success" ]; then
-              echo "playwright_e2e=success" >> "$GITHUB_OUTPUT"
-            elif [ "${{ steps.install_playwright.outcome }}" = "skipped" ] && [ "${{ steps.run_playwright.outcome }}" = "skipped" ]; then
-              echo "playwright_e2e=skipped" >> "$GITHUB_OUTPUT"
-            else
-              echo "playwright_e2e=failure" >> "$GITHUB_OUTPUT"
-            fi
-          else
-            echo "playwright_e2e=not_run" >> "$GITHUB_OUTPUT"
-          fi
-
       - name: Dump Compose status on failure
+        id: dump_compose_status
         if: always() && (steps.start_stack.outcome != 'success' || steps.run_runtime_smoke.outcome != 'success' || steps.install_playwright.outcome == 'failure' || steps.run_playwright.outcome == 'failure')
         run: docker compose --profile local-minio --env-file .env.example -f infra/docker/compose/docker-compose.yml ps
 
       - name: Dump Compose logs on failure
+        id: dump_compose_logs
         if: always() && (steps.start_stack.outcome != 'success' || steps.run_runtime_smoke.outcome != 'success' || steps.install_playwright.outcome == 'failure' || steps.run_playwright.outcome == 'failure')
         run: docker compose --profile local-minio --env-file .env.example -f infra/docker/compose/docker-compose.yml logs --no-color
 
@@ -317,8 +417,47 @@ jobs:
           fi
 
       - name: Stop StudyVault stack
+        id: stop_stack
         if: always()
         run: docker compose --profile local-minio --env-file .env.example -f infra/docker/compose/docker-compose.yml down -v
+
+      - name: Build full-test dashboard summary
+        if: always()
+        run: |
+          python3 ../cd-dashboard/build_job_summary.py \
+            --job-key full_test \
+            --job-label "Full test" \
+            --output "$RUNNER_TEMP/dashboard-summary-full-test.json" \
+            --pytest-junit "$GITHUB_WORKSPACE/dashboard-summaries/pytest-full.xml" \
+            --playwright-json "$GITHUB_WORKSPACE/dashboard-summaries/playwright-report.json" \
+            --step "actions/checkout@v6=${{ steps.checkout.outcome }}" \
+            --step "actions/setup-python@v6=${{ steps.setup_python.outcome }}" \
+            --step "Create StudyVault virtualenv=${{ steps.create_venv.outcome }}" \
+            --step "Install Python dependencies=${{ steps.install_python_deps.outcome }}" \
+            --step "Run pytest=${{ steps.run_pytest.outcome }}" \
+            --step "actions/setup-node@v6=${{ steps.setup_node.outcome }}" \
+            --step "Install frontend dependencies=${{ steps.install_frontend_deps.outcome }}" \
+            --step "Run frontend typecheck and build=${{ steps.build_frontend.outcome }}" \
+            --step "Run frontend bundle security scan=${{ steps.scan_frontend_bundle.outcome }}" \
+            --step "Validate Docker Compose=${{ steps.validate_compose.outcome }}" \
+            --step "Start StudyVault stack=${{ steps.start_stack.outcome }}" \
+            --step "Run runtime smoke test=${{ steps.run_runtime_smoke.outcome }}" \
+            --step "Install Playwright browser=${{ steps.install_playwright.outcome }}" \
+            --step "Run frontend E2E=${{ steps.run_playwright.outcome }}" \
+            --step "Dump Compose status on failure=${{ steps.dump_compose_status.outcome }}" \
+            --step "Dump Compose logs on failure=${{ steps.dump_compose_logs.outcome }}" \
+            --step "Stop StudyVault stack=${{ steps.stop_stack.outcome }}"
+
+      - name: Upload full-test dashboard summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dashboard-summary-full-test
+          path: |
+            ${{ runner.temp }}/dashboard-summary-full-test.json
+            ${{ github.workspace }}/dashboard-summaries/pytest-full.xml
+            ${{ github.workspace }}/dashboard-summaries/playwright-report.json
+          if-no-files-found: error
 
   dashboard-deploy:
     if: always() && github.event_name == 'push' && (github.ref == 'refs/heads/testing' || github.ref == 'refs/heads/main')
@@ -332,6 +471,13 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
+      - name: Download dashboard summary artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: dashboard-summary-*
+          path: dashboard-summaries
+          merge-multiple: true
+
       - uses: actions/setup-node@v6
         with:
           node-version: "20"
@@ -343,18 +489,9 @@ jobs:
           DASHBOARD_RUN_NUMBER: ${{ github.run_number }}
           DASHBOARD_COMMIT_SHA: ${{ github.sha }}
           DASHBOARD_COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
-          STAGE_SECRET_SCAN: ${{ needs.secret-scan.result }}
-          STAGE_DEPENDENCY_SCAN: ${{ needs.dependency-scan.result }}
-          STAGE_IMAGE_SCAN: ${{ needs.image-scan.result }}
-          STAGE_PYTEST: ${{ github.ref == 'refs/heads/testing' && needs.pytest.outputs.pytest_status || needs.full-test.outputs.pytest_status }}
-          STAGE_FRONTEND_BUILD: ${{ github.ref == 'refs/heads/main' && needs.full-test.outputs.frontend_build_status || 'not_run' }}
-          STAGE_FRONTEND_BUNDLE_SECURITY: ${{ github.ref == 'refs/heads/main' && needs.full-test.outputs.frontend_bundle_security_status || 'not_run' }}
-          STAGE_COMPOSE_VALIDATION: ${{ github.ref == 'refs/heads/main' && needs.full-test.outputs.compose_validation_status || 'not_run' }}
-          STAGE_RUNTIME_SMOKE: ${{ github.ref == 'refs/heads/main' && needs.full-test.outputs.runtime_smoke_status || 'not_run' }}
-          STAGE_PLAYWRIGHT_E2E: ${{ github.ref == 'refs/heads/main' && needs.full-test.outputs.playwright_e2e_status || 'not_run' }}
         run: |
           DASHBOARD_DEPLOY_TIME="$(date -u +"%Y-%m-%d %H:%M:%S UTC")" \
-            python3 cd-dashboard/render_dashboard.py --output cd-dashboard/index.html
+            python3 cd-dashboard/render_dashboard.py --summary-dir dashboard-summaries --output cd-dashboard/index.html
 
       - name: Publish dashboard to Cloudflare Pages with Wrangler
         working-directory: cd-dashboard

@@ -1,5 +1,7 @@
 import { defineConfig } from "@playwright/test";
 
+const jsonReportPath = process.env.PLAYWRIGHT_JSON_REPORT_PATH;
+
 export default defineConfig({
   testDir: "./tests/e2e",
   timeout: 120_000,
@@ -18,5 +20,7 @@ export default defineConfig({
       testIgnore: /auth\.setup\.ts/,
     },
   ],
-  reporter: [["list"], ["html", { open: "never" }]],
+  reporter: jsonReportPath
+    ? [["list"], ["json", { outputFile: jsonReportPath }], ["html", { open: "never" }]]
+    : [["list"], ["html", { open: "never" }]],
 });

@@ -50,6 +50,6 @@ Gateway rate-limit events currently appear through nginx JSON access logs. Treat
 
 ## GitHub Actions workflow review
 
-StudyVault CI uses only first-party GitHub-maintained actions: `actions/checkout`, `actions/setup-python`, and `actions/setup-node`, pinned to trusted major version tags. Secret scanning, image scanning, and the professor-facing sanitized Cloudflare Pages dashboard deployment all run through reviewed direct tool invocations instead of adding extra third-party GitHub Actions for gitleaks, Trivy, or Cloudflare deployment.
+StudyVault CI uses only first-party GitHub-maintained actions: `actions/checkout`, `actions/setup-python`, `actions/setup-node`, `actions/upload-artifact`, and `actions/download-artifact`, pinned to trusted major version tags. Secret scanning and image scanning run through reviewed direct tool invocations instead of adding extra third-party GitHub Actions for gitleaks or Trivy, and the professor-facing Cloudflare Pages dashboard deployment still runs through a reviewed direct Wrangler CLI invocation. The uploaded dashboard artifacts are sanitized summaries only: step outcomes, pytest totals, Playwright test titles plus pass/fail state, and Trivy severity counts per image. Raw failure text, stack traces, CVE/package details, service logs, and secret-bearing values must not be included.
 
 Keep `.github/dependabot.yml` updating the `github-actions` ecosystem, and require an explicit review before introducing any third-party `uses:` action into the workflow.
