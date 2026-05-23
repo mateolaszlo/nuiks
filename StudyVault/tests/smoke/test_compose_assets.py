@@ -752,12 +752,28 @@ def test_ci_workflow_deploys_sanitized_cloudflare_dashboard_on_push_branches() -
     assert "name: Download dashboard source" in dashboard_section
     assert "name: Extract dashboard source" in dashboard_section
     assert "name: Download dashboard summary artifacts" in dashboard_section
+    assert "run: mkdir -p dashboard-summaries" in dashboard_section
+    assert "name: Download secret-scan summary" in dashboard_section
+    assert "name: Download dependency-scan summary" in dashboard_section
+    assert "name: Download image-scan summary" in dashboard_section
+    assert "name: Download pytest summary" in dashboard_section
+    assert "name: Download full-test summary" in dashboard_section
+    assert "name: dashboard-summary-secret-scan" in dashboard_section
+    assert "name: dashboard-summary-dependency-scan" in dashboard_section
+    assert "name: dashboard-summary-image-scan" in dashboard_section
+    assert "name: dashboard-summary-pytest" in dashboard_section
+    assert "name: dashboard-summary-full-test" in dashboard_section
+    assert "path: dashboard-summaries/secret-scan" in dashboard_section
+    assert "path: dashboard-summaries/dependency-scan" in dashboard_section
+    assert "path: dashboard-summaries/image-scan" in dashboard_section
+    assert "path: dashboard-summaries/pytest" in dashboard_section
+    assert "path: dashboard-summaries/full-test" in dashboard_section
     assert "name: Upload dashboard source" in workflow
     assert "name: Package dashboard source" in workflow
     assert "name: dashboard-source" in workflow
     assert "tar -xzf dashboard-source/dashboard-source.tgz" in workflow
-    assert "pattern: dashboard-summary-*" in workflow
-    assert "merge-multiple: true" in workflow
+    assert "pattern: dashboard-summary-*" not in workflow
+    assert "merge-multiple: true" not in workflow
     assert "--summary-dir dashboard-summaries --output cd-dashboard/index.html" in workflow
     assert "rglob(\"summary.json\")" in (repo_root / "cd-dashboard" / "render_dashboard.py").read_text()
     assert 'node-version: "20"' in workflow
