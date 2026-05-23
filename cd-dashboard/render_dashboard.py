@@ -36,7 +36,7 @@ def _normalize_status(raw: str) -> str:
 
 def _load_summaries(summary_dir: Path) -> dict[str, dict]:
     summaries: dict[str, dict] = {}
-    for path in sorted(summary_dir.glob("*.json")):
+    for path in sorted(summary_dir.rglob("summary.json")):
         payload = json.loads(path.read_text(encoding="utf-8"))
         summaries[payload["job_key"]] = payload
     return summaries

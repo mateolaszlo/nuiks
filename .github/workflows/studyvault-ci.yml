@@ -58,10 +58,11 @@ jobs:
       - name: Build secret-scan dashboard summary
         if: always()
         run: |
+          mkdir -p "$RUNNER_TEMP/dashboard-artifacts/secret-scan"
           python3 cd-dashboard/build_job_summary.py \
             --job-key secret_scan \
             --job-label "Secret scan" \
-            --output "$RUNNER_TEMP/dashboard-summary-secret-scan.json" \
+            --output "$RUNNER_TEMP/dashboard-artifacts/secret-scan/summary.json" \
             --step "actions/checkout@v6=${{ steps.checkout.outcome }}" \
             --step "Install gitleaks=${{ steps.install_gitleaks.outcome }}" \
             --step "Run gitleaks=${{ steps.run_gitleaks.outcome }}"
@@ -71,7 +72,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: dashboard-summary-secret-scan
-          path: ${{ runner.temp }}/dashboard-summary-secret-scan.json
+          path: ${{ runner.temp }}/dashboard-artifacts/secret-scan
           if-no-files-found: error
 
       - name: Package dashboard source
@@ -141,10 +142,11 @@ jobs:
       - name: Build dependency-scan dashboard summary
         if: always()
         run: |
+          mkdir -p "$RUNNER_TEMP/dashboard-artifacts/dependency-scan"
           python3 ../cd-dashboard/build_job_summary.py \
             --job-key dependency_scan \
             --job-label "Dependency scan" \
-            --output "$RUNNER_TEMP/dashboard-summary-dependency-scan.json" \
+            --output "$RUNNER_TEMP/dashboard-artifacts/dependency-scan/summary.json" \
             --step "actions/checkout@v6=${{ steps.checkout.outcome }}" \
             --step "actions/setup-python@v6=${{ steps.setup_python.outcome }}" \
             --step "Create StudyVault virtualenv=${{ steps.create_venv.outcome }}" \
@@ -160,7 +162,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: dashboard-summary-dependency-scan
-          path: ${{ runner.temp }}/dashboard-summary-dependency-scan.json
+          path: ${{ runner.temp }}/dashboard-artifacts/dependency-scan
           if-no-files-found: error
 
       - name: Enforce dependency-scan success
@@ -191,7 +193,7 @@ jobs:
       - name: Run Trivy image scan
         id: run_trivy
         run: |
-          mkdir -p "$GITHUB_WORKSPACE/dashboard-summaries/trivy"
+          mkdir -p "$RUNNER_TEMP/dashboard-artifacts/image-scan/trivy"
           trivy_failed=0
           for image_name in compose-frontend compose-catalog-service compose-search-service compose-activity-service compose-file-service compose-purge-worker compose-storage-usage-worker; do
             if ! docker compose --profile local-minio --env-file .env.example -f infra/docker/compose/docker-compose.yml config --images | grep -Fxq "$image_name"; then
@@ -200,7 +202,7 @@ jobs:
             fi
             if ! docker run --rm \
               -v /var/run/docker.sock:/var/run/docker.sock \
-              -v "$GITHUB_WORKSPACE/dashboard-summaries/trivy:/results" \
+              -v "$RUNNER_TEMP/dashboard-artifacts/image-scan/trivy:/results" \
               aquasec/trivy:0.67.2 \
               image --scanners vuln --skip-version-check --severity HIGH,CRITICAL --ignore-unfixed \
               --format json --output "/results/${image_name}.json" "$image_name"; then
@@ -214,11 +216,12 @@ jobs:
       - name: Build image-scan dashboard summary
         if: always()
         run: |
+          mkdir -p "$RUNNER_TEMP/dashboard-artifacts/image-scan"
           python3 ../cd-dashboard/build_job_summary.py \
             --job-key image_scan \
             --job-label "Image scan" \
-            --output "$RUNNER_TEMP/dashboard-summary-image-scan.json" \
-            --trivy-dir "$GITHUB_WORKSPACE/dashboard-summaries/trivy" \
+            --output "$RUNNER_TEMP/dashboard-artifacts/image-scan/summary.json" \
+            --trivy-dir "$RUNNER_TEMP/dashboard-artifacts/image-scan/trivy" \
             --step "actions/checkout@v6=${{ steps.checkout.outcome }}" \
             --step "Build repo-owned images for scanning=${{ steps.build_images.outcome }}" \
             --step "Run Trivy image scan=${{ steps.run_trivy.outcome }}"
@@ -228,9 +231,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: dashboard-summary-image-scan
-          path: |
-            ${{ runner.temp }}/dashboard-summary-image-scan.json
-            ${{ github.workspace }}/dashboard-summaries/trivy
+          path: ${{ runner.temp }}/dashboard-artifacts/image-scan
           if-no-files-found: error
 
   pytest:
@@ -266,17 +267,18 @@ jobs:
         id: run_pytest
         continue-on-error: true
         run: |
-          mkdir -p "$GITHUB_WORKSPACE/dashboard-summaries"
-          PYTHONPATH=. .venv/bin/pytest -q --junitxml="$GITHUB_WORKSPACE/dashboard-summaries/pytest-testing.xml"
+          mkdir -p "$RUNNER_TEMP/dashboard-artifacts/pytest"
+          PYTHONPATH=. .venv/bin/pytest -q --junitxml="$RUNNER_TEMP/dashboard-artifacts/pytest/pytest.xml"
 
       - name: Build pytest dashboard summary
         if: always()
         run: |
+          mkdir -p "$RUNNER_TEMP/dashboard-artifacts/pytest"
           python3 ../cd-dashboard/build_job_summary.py \
             --job-key pytest \
             --job-label "Pytest" \
-            --output "$RUNNER_TEMP/dashboard-summary-pytest.json" \
-            --pytest-junit "$GITHUB_WORKSPACE/dashboard-summaries/pytest-testing.xml" \
+            --output "$RUNNER_TEMP/dashboard-artifacts/pytest/summary.json" \
+            --pytest-junit "$RUNNER_TEMP/dashboard-artifacts/pytest/pytest.xml" \
             --step "actions/checkout@v6=${{ steps.checkout.outcome }}" \
             --step "actions/setup-python@v6=${{ steps.setup_python.outcome }}" \
             --step "Create StudyVault virtualenv=${{ steps.create_venv.outcome }}" \
@@ -288,9 +290,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: dashboard-summary-pytest
-          path: |
-            ${{ runner.temp }}/dashboard-summary-pytest.json
-            ${{ github.workspace }}/dashboard-summaries/pytest-testing.xml
+          path: ${{ runner.temp }}/dashboard-artifacts/pytest
           if-no-files-found: error
 
       - name: Enforce pytest success
@@ -334,8 +334,8 @@ jobs:
         id: run_pytest
         continue-on-error: true
         run: |
-          mkdir -p "$GITHUB_WORKSPACE/dashboard-summaries"
-          PYTHONPATH=. .venv/bin/pytest -q --junitxml="$GITHUB_WORKSPACE/dashboard-summaries/pytest-full.xml"
+          mkdir -p "$RUNNER_TEMP/dashboard-artifacts/full-test"
+          PYTHONPATH=. .venv/bin/pytest -q --junitxml="$RUNNER_TEMP/dashboard-artifacts/full-test/pytest.xml"
 
       - id: setup_node
         uses: actions/setup-node@v6
@@ -390,7 +390,7 @@ jobs:
         env:
           PLAYWRIGHT_BASE_URL: http://localhost:8080
           ELASTICSEARCH_URL: http://localhost:9200
-          PLAYWRIGHT_JSON_REPORT_PATH: ${{ github.workspace }}/dashboard-summaries/playwright-report.json
+          PLAYWRIGHT_JSON_REPORT_PATH: ${{ runner.temp }}/dashboard-artifacts/full-test/playwright.json
         run: npm run test:e2e
 
       - name: Dump Compose status on failure
@@ -436,12 +436,13 @@ jobs:
       - name: Build full-test dashboard summary
         if: always()
         run: |
+          mkdir -p "$RUNNER_TEMP/dashboard-artifacts/full-test"
           python3 ../cd-dashboard/build_job_summary.py \
             --job-key full_test \
             --job-label "Full test" \
-            --output "$RUNNER_TEMP/dashboard-summary-full-test.json" \
-            --pytest-junit "$GITHUB_WORKSPACE/dashboard-summaries/pytest-full.xml" \
-            --playwright-json "$GITHUB_WORKSPACE/dashboard-summaries/playwright-report.json" \
+            --output "$RUNNER_TEMP/dashboard-artifacts/full-test/summary.json" \
+            --pytest-junit "$RUNNER_TEMP/dashboard-artifacts/full-test/pytest.xml" \
+            --playwright-json "$RUNNER_TEMP/dashboard-artifacts/full-test/playwright.json" \
             --step "actions/checkout@v6=${{ steps.checkout.outcome }}" \
             --step "actions/setup-python@v6=${{ steps.setup_python.outcome }}" \
             --step "Create StudyVault virtualenv=${{ steps.create_venv.outcome }}" \
@@ -465,10 +466,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: dashboard-summary-full-test
-          path: |
-            ${{ runner.temp }}/dashboard-summary-full-test.json
-            ${{ github.workspace }}/dashboard-summaries/pytest-full.xml
-            ${{ github.workspace }}/dashboard-summaries/playwright-report.json
+          path: ${{ runner.temp }}/dashboard-artifacts/full-test
           if-no-files-found: error
 
   dashboard-deploy:

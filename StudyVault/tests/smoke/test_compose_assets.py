@@ -703,11 +703,11 @@ def test_ci_workflow_runs_gitleaks_before_heavier_jobs() -> None:
     assert "aquasec/trivy:0.67.2" in workflow
     assert "image --scanners vuln --skip-version-check --severity HIGH,CRITICAL --ignore-unfixed" in workflow
     assert '--format json --output "/results/${image_name}.json"' in workflow
-    assert "--trivy-dir \"$GITHUB_WORKSPACE/dashboard-summaries/trivy\"" in workflow
+    assert "--trivy-dir \"$RUNNER_TEMP/dashboard-artifacts/image-scan/trivy\"" in workflow
     assert "needs:\n      - secret-scan\n      - dependency-scan\n      - image-scan" in workflow
-    assert "--junitxml=\"$GITHUB_WORKSPACE/dashboard-summaries/pytest-testing.xml\"" in workflow
-    assert "--junitxml=\"$GITHUB_WORKSPACE/dashboard-summaries/pytest-full.xml\"" in workflow
-    assert "PLAYWRIGHT_JSON_REPORT_PATH: ${{ github.workspace }}/dashboard-summaries/playwright-report.json" in workflow
+    assert "--junitxml=\"$RUNNER_TEMP/dashboard-artifacts/pytest/pytest.xml\"" in workflow
+    assert "--junitxml=\"$RUNNER_TEMP/dashboard-artifacts/full-test/pytest.xml\"" in workflow
+    assert "PLAYWRIGHT_JSON_REPORT_PATH: ${{ runner.temp }}/dashboard-artifacts/full-test/playwright.json" in workflow
     assert "cd-dashboard/build_job_summary.py" in workflow
     assert "dashboard-summary-secret-scan" in workflow
     assert "dashboard-summary-dependency-scan" in workflow
@@ -716,6 +716,11 @@ def test_ci_workflow_runs_gitleaks_before_heavier_jobs() -> None:
     assert "dashboard-summary-full-test" in workflow
     assert "dashboard-source" in workflow
     assert 'tar -czf "$RUNNER_TEMP/dashboard-source.tgz" cd-dashboard' in workflow
+    assert "$RUNNER_TEMP/dashboard-artifacts/secret-scan/summary.json" in workflow
+    assert "$RUNNER_TEMP/dashboard-artifacts/dependency-scan/summary.json" in workflow
+    assert "$RUNNER_TEMP/dashboard-artifacts/image-scan/summary.json" in workflow
+    assert "$RUNNER_TEMP/dashboard-artifacts/pytest/summary.json" in workflow
+    assert "$RUNNER_TEMP/dashboard-artifacts/full-test/summary.json" in workflow
     assert "aquasecurity/trivy-action" not in workflow
     assert "github/codeql-action" not in workflow
     assert "uses: actions/" in workflow
@@ -754,6 +759,7 @@ def test_ci_workflow_deploys_sanitized_cloudflare_dashboard_on_push_branches() -
     assert "pattern: dashboard-summary-*" in workflow
     assert "merge-multiple: true" in workflow
     assert "--summary-dir dashboard-summaries --output cd-dashboard/index.html" in workflow
+    assert "rglob(\"summary.json\")" in (repo_root / "cd-dashboard" / "render_dashboard.py").read_text()
     assert 'node-version: "20"' in workflow
     assert "CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}" in workflow
     assert "CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}" in workflow
@@ -815,7 +821,7 @@ def test_cloudflare_dashboard_assets_and_renderer_stay_sanitized() -> None:
         )
 
         summaries = {
-            "secret_scan.json": {
+            "secret-scan/summary.json": {
                 "job_key": "secret_scan",
                 "job_label": "Secret scan",
                 "status": "passed",
@@ -825,7 +831,7 @@ def test_cloudflare_dashboard_assets_and_renderer_stay_sanitized() -> None:
                     {"label": "Run gitleaks", "status": "passed"},
                 ],
             },
-            "dependency_scan.json": {
+            "dependency-scan/summary.json": {
                 "job_key": "dependency_scan",
                 "job_label": "Dependency scan",
                 "status": "failed",
@@ -835,7 +841,7 @@ def test_cloudflare_dashboard_assets_and_renderer_stay_sanitized() -> None:
                     {"label": "Run frontend dependency audit", "status": "passed"},
                 ],
             },
-            "image_scan.json": {
+            "image-scan/summary.json": {
                 "job_key": "image_scan",
                 "job_label": "Image scan",
                 "status": "passed",
@@ -850,7 +856,7 @@ def test_cloudflare_dashboard_assets_and_renderer_stay_sanitized() -> None:
                     ]
                 },
             },
-            "pytest.json": {
+            "pytest/summary.json": {
                 "job_key": "pytest",
                 "job_label": "Pytest",
                 "status": "passed",
@@ -859,7 +865,7 @@ def test_cloudflare_dashboard_assets_and_renderer_stay_sanitized() -> None:
                 ],
                 "pytest_summary": {"passed": 413, "failed": 0, "skipped": 2, "errors": 0, "total": 415},
             },
-            "full_test.json": {
+            "full-test/summary.json": {
                 "job_key": "full_test",
                 "job_label": "Full test",
                 "status": "failed",
@@ -878,7 +884,9 @@ def test_cloudflare_dashboard_assets_and_renderer_stay_sanitized() -> None:
             },
         }
         for filename, payload in summaries.items():
-            (summary_dir / filename).write_text(json.dumps(payload), encoding="utf-8")
+            destination = summary_dir / filename
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            destination.write_text(json.dumps(payload), encoding="utf-8")
 
         result = subprocess.run(
             [
