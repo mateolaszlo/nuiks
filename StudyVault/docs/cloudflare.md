@@ -30,6 +30,7 @@ Repository-side requirements:
    - `CLOUDFLARE_ACCOUNT_ID`
    - `CLOUDFLARE_PROJECT_NAME`
 3. Keep the repo-root `cd-dashboard/` directory in the same repository. The workflow uploads per-job sanitized summary artifacts, renders `cd-dashboard/index.html` from those summaries, and then uploads that directory directly to Pages with `wrangler pages deploy`.
+4. The final deploy job does not perform a fresh repository checkout. It downloads a packaged `cd-dashboard` artifact plus the sanitized summary artifacts, renders locally from those downloaded inputs, and then deploys the extracted dashboard directory.
 
 Cloudflare-side requirements:
 

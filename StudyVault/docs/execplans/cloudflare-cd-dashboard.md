@@ -17,6 +17,7 @@ After this change, a professor can visit a password-protected Cloudflare Pages s
 - [x] (2026-05-22 10:32Z) Ran targeted smoke coverage, local dashboard-render validation, `python3 -m py_compile`, and `git diff --check`.
 - [x] (2026-05-22 13:05Z) Replaced the deprecated `cloudflare/pages-action@v1` step with a direct `wrangler pages deploy` invocation and documented optional custom-subdomain setup while keeping `*.pages.dev` as a fallback.
 - [x] (2026-05-23 11:40Z) Expanded the dashboard pipeline to publish sanitized per-job step summaries, pytest totals, Playwright test titles, and Trivy severity counts via artifact-backed renderer inputs.
+- [x] (2026-05-23 12:35Z) Removed the final-job repository checkout and switched `dashboard-deploy` to a fully artifact-backed source plus summary flow after a GitHub checkout authentication failure.
 
 ## Surprises & Discoveries
 
@@ -48,9 +49,13 @@ After this change, a professor can visit a password-protected Cloudflare Pages s
   Rationale: the dashboard now needs step-level detail, pytest totals, Playwright test titles, and Trivy counts, which are easier to keep sanitized and branch-agnostic as small JSON artifacts passed into the final deploy job.
   Date/Author: 2026-05-23 / Codex
 
+- Decision: remove `actions/checkout` from `dashboard-deploy` and package `cd-dashboard` as an artifact in an earlier job.
+  Rationale: the final deploy job failed at GitHub checkout even though earlier jobs could fetch the repo, so the most reliable fix is to make the deploy job consume only downloaded artifacts.
+  Date/Author: 2026-05-23 / Codex
+
 ## Outcomes & Retrospective
 
-The dashboard feature now exists end to end in the repository. The workflow can render a sanitized latest-run page, deploy it to Cloudflare Pages on `testing` and `main`, and still fail the overall workflow when required CI gates fail. The deploy path now uses direct Wrangler CLI invocation instead of the deprecated Pages action, and the rendered page now includes per-job step statuses, pytest totals, Playwright E2E titles, and Trivy severity counts without exposing failure reasons. Validation completed with `PYTHONPATH=. .venv/bin/pytest -q tests/smoke/test_compose_assets.py -k "ci_workflow or cloudflare or dashboard"`, `python3 -m py_compile`, a local renderer run against mocked summary artifacts, and `git diff --check`. The remaining operational work is external to the repo: create the Cloudflare Pages project, configure the required GitHub secrets plus Pages environment variables, and optionally attach a custom subdomain.
+The dashboard feature now exists end to end in the repository. The workflow can render a sanitized latest-run page, deploy it to Cloudflare Pages on `testing` and `main`, and still fail the overall workflow when required CI gates fail. The deploy path now uses direct Wrangler CLI invocation instead of the deprecated Pages action, the rendered page includes per-job step statuses, pytest totals, Playwright E2E titles, and Trivy severity counts without exposing failure reasons, and the final deploy job is fully artifact-backed so it no longer depends on a fresh GitHub checkout. Validation completed with `PYTHONPATH=. .venv/bin/pytest -q tests/smoke/test_compose_assets.py -k "ci_workflow or cloudflare or dashboard"`, `python3 -m py_compile`, a local renderer run against mocked summary artifacts, and `git diff --check`. The remaining operational work is external to the repo: create the Cloudflare Pages project, configure the required GitHub secrets plus Pages environment variables, and optionally attach a custom subdomain.
 
 ## Context and Orientation
 

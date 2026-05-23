@@ -714,6 +714,8 @@ def test_ci_workflow_runs_gitleaks_before_heavier_jobs() -> None:
     assert "dashboard-summary-image-scan" in workflow
     assert "dashboard-summary-pytest" in workflow
     assert "dashboard-summary-full-test" in workflow
+    assert "dashboard-source" in workflow
+    assert 'tar -czf "$RUNNER_TEMP/dashboard-source.tgz" cd-dashboard' in workflow
     assert "aquasecurity/trivy-action" not in workflow
     assert "github/codeql-action" not in workflow
     assert "uses: actions/" in workflow
@@ -740,6 +742,15 @@ def test_ci_workflow_deploys_sanitized_cloudflare_dashboard_on_push_branches() -
     assert "dashboard-deploy:" in workflow
     assert "if: always() && github.event_name == 'push' && (github.ref == 'refs/heads/testing' || github.ref == 'refs/heads/main')" in workflow
     assert "needs:\n      - secret-scan\n      - dependency-scan\n      - image-scan\n      - pytest\n      - full-test" in workflow
+    dashboard_section = workflow.split("dashboard-deploy:", 1)[1]
+    assert "actions/checkout@v6" not in dashboard_section
+    assert "name: Download dashboard source" in dashboard_section
+    assert "name: Extract dashboard source" in dashboard_section
+    assert "name: Download dashboard summary artifacts" in dashboard_section
+    assert "name: Upload dashboard source" in workflow
+    assert "name: Package dashboard source" in workflow
+    assert "name: dashboard-source" in workflow
+    assert "tar -xzf dashboard-source/dashboard-source.tgz" in workflow
     assert "pattern: dashboard-summary-*" in workflow
     assert "merge-multiple: true" in workflow
     assert "--summary-dir dashboard-summaries --output cd-dashboard/index.html" in workflow
@@ -756,6 +767,8 @@ def test_ci_workflow_deploys_sanitized_cloudflare_dashboard_on_push_branches() -
     assert "A `push` to `testing` publishes the latest preview dashboard for the `testing` branch." in cloudflare_doc
     assert "Pull requests do not deploy the dashboard." in cloudflare_doc
     assert "The workflow now uses the Wrangler CLI directly instead of `cloudflare/pages-action`." in cloudflare_doc
+    assert "The final deploy job does not perform a fresh repository checkout." in cloudflare_doc
+    assert "It downloads a packaged `cd-dashboard` artifact plus the sanitized summary artifacts" in cloudflare_doc
     assert "step-level status, pytest totals, Playwright E2E titles, and sanitized Trivy counts" in cloudflare_doc
     assert "The dashboard never exposes raw failure text, stack traces, container logs, or CVE/package details." in cloudflare_doc
     assert "The professor-facing dashboard can live on a custom subdomain such as `tests.example.com`." in cloudflare_doc
