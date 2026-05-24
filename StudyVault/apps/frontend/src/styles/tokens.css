@@ -1,0 +1,10 @@
+:root {
+  --font-sans: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", "SFMono-Regular", monospace;
+  --color-text: #202124;
+  --color-bg: #f8fafd;
+  --color-focus: #1a73e8;
+  --shadow-card: 0 28px 80px rgba(31, 41, 55, 0.08);
+  --line-height-body: 1.45;
+  --font-weight-body: 400;
+}
