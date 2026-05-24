@@ -53,3 +53,7 @@ Gateway rate-limit events currently appear through nginx JSON access logs. Treat
 StudyVault CI uses only first-party GitHub-maintained actions: `actions/checkout`, `actions/setup-python`, `actions/setup-node`, `actions/upload-artifact`, and `actions/download-artifact`, pinned to trusted major version tags. Secret scanning and image scanning run through reviewed direct tool invocations instead of adding extra third-party GitHub Actions for gitleaks or Trivy, and the professor-facing Cloudflare Pages dashboard deployment still runs through a reviewed direct Wrangler CLI invocation. The uploaded dashboard artifacts are sanitized summaries only: step outcomes, pytest totals, Playwright test titles plus pass/fail state, and Trivy severity counts per image. Raw failure text, stack traces, CVE/package details, service logs, and secret-bearing values must not be included.
 
 Keep `.github/dependabot.yml` updating the `github-actions` ecosystem, and require an explicit review before introducing any third-party `uses:` action into the workflow.
+
+## OWASP baseline review
+
+For the repo-grounded OWASP Top 10 baseline review, see [owasp-review.md](owasp-review.md). That document records the current controls, residual risks, and the concrete follow-up tasks that remain tracked in `IMPLEMENTATION_PLAN.md` section `6.15.7`.

@@ -1135,18 +1135,25 @@ Revision note: replaced hardcoded frontend account-console links with Keycloak-g
 
 ### 6.15.7 OWASP baseline review
 
-- [ ] Map current controls and remaining gaps to the OWASP Top 10 categories
-- [ ] Document Broken Access Control checks for owner scoping, admin-only routes, and internal-only routes
-- [ ] Document Cryptographic Failures checks for TLS mode, HSTS, token handling, and secret storage
-- [ ] Document Injection checks for SQLAlchemy query construction, search regex escaping, and input validation
-- [ ] Document Insecure Design decisions around temporary passwords, account recovery, and admin operations
-- [ ] Document Security Misconfiguration checks for nginx, Keycloak, Compose, CORS, CSP, and trusted hosts
-- [ ] Document Vulnerable and Outdated Components checks for frontend packages, Python packages, Docker images, and GitHub Actions
-- [ ] Document Identification and Authentication Failure checks for Keycloak client settings, token validation, rate limiting, and brute-force controls
-- [ ] Document Software and Data Integrity checks for dependency lockfiles, image pinning, and CI build provenance
-- [ ] Document Logging and Monitoring checks for audit usefulness and sensitive-data redaction
-- [ ] Document SSRF checks confirming no public user-controlled URL fetch path exists
-- [ ] Convert any confirmed OWASP gaps into tracked implementation tasks in this section
+- [x] Map current controls and remaining gaps to the OWASP Top 10 categories
+- [x] Document Broken Access Control checks for owner scoping, admin-only routes, and internal-only routes
+- [x] Document Cryptographic Failures checks for TLS mode, HSTS, token handling, and secret storage
+- [x] Document Injection checks for SQLAlchemy query construction, search regex escaping, and input validation
+- [x] Document Insecure Design decisions around temporary passwords, account recovery, and admin operations
+- [x] Document Security Misconfiguration checks for nginx, Keycloak, Compose, CORS, CSP, and trusted hosts
+- [x] Document Vulnerable and Outdated Components checks for frontend packages, Python packages, Docker images, and GitHub Actions
+- [x] Document Identification and Authentication Failure checks for Keycloak client settings, token validation, rate limiting, and brute-force controls
+- [x] Document Software and Data Integrity checks for dependency lockfiles, image pinning, and CI build provenance
+- [x] Document Logging and Monitoring checks for audit usefulness and sensitive-data redaction
+- [x] Document SSRF checks confirming no public user-controlled URL fetch path exists
+- [x] Convert any confirmed OWASP gaps into tracked implementation tasks in this section
+
+### 6.15.7.1 Confirmed OWASP follow-up tasks
+
+- [ ] Prefer origin-side TLS and update the public deployment baseline from Cloudflare `Flexible` toward `Full (strict)`
+- [ ] Review and codify Keycloak brute-force detection / lockout settings in the realm baseline and deployment docs
+- [ ] Pin first-party GitHub Actions to immutable commit SHAs, or document why trusted major tags remain the accepted exception
+- [ ] Review repo-built Dockerfile base images for digest pinning or an equivalent provenance-hardening baseline
 
 ### 6.15.8 Dependency, image, and supply-chain hardening
 
