@@ -265,7 +265,9 @@ test("file can be dragged into a folder tile", async ({ page }) => {
   await fileRow.dragTo(folderRow);
 
   await expect(driveSurface.locator(".drive-tile").filter({ hasText: filename })).toHaveCount(0);
-  await folderRow.dblclick();
+  const refreshedFolderRow = driveSurface.locator(".drive-tile").filter({ hasText: folderName }).first();
+  await expect(refreshedFolderRow).toBeVisible({ timeout: 60_000 });
+  await refreshedFolderRow.dblclick();
   await expect(page.locator(".breadcrumb-current")).toContainText(folderName);
   await expect(page.locator(".drive-tile").filter({ hasText: filename }).first()).toBeVisible({ timeout: 60_000 });
 });
