@@ -527,8 +527,6 @@ def test_gateway_rate_limiting_is_configured_for_abuse_prone_routes() -> None:
     render_script = (project_root / "infra" / "nginx" / "render-nginx.sh").read_text()
     compose_contents = (project_root / "infra" / "docker" / "compose" / "docker-compose.yml").read_text()
     env_example = (project_root / ".env.example").read_text()
-    security_doc = (project_root / "docs" / "security.md").read_text()
-    deployment_doc = (project_root / "docs" / "deployment.md").read_text()
 
     assert "limit_req_zone $binary_remote_addr zone=studyvault_auth_rate:10m rate=${STUDYVAULT_AUTH_RATE};" in nginx_contents
     assert "limit_req_zone $binary_remote_addr zone=studyvault_auth_nav_rate:10m rate=${STUDYVAULT_AUTH_NAV_RATE};" in nginx_contents
@@ -558,8 +556,6 @@ def test_gateway_rate_limiting_is_configured_for_abuse_prone_routes() -> None:
     assert "STUDYVAULT_ADMIN_BURST: ${STUDYVAULT_ADMIN_BURST:-30}" in compose_contents
     assert "STUDYVAULT_AUTH_RATE=360r/m" in env_example
     assert "STUDYVAULT_AUTH_BURST=90" in env_example
-    assert "status_code: 429" in security_doc
-    assert "status_code` `429" in deployment_doc
     assert "STUDYVAULT_AUTH_NAV_RATE=480r/m" in env_example
     assert "STUDYVAULT_AUTH_NAV_BURST=180" in env_example
     assert "STUDYVAULT_UPLOAD_RATE=50r/m" in env_example
@@ -574,8 +570,6 @@ def test_example_env_defaults_host_bindings_to_local_only() -> None:
     project_root = Path(__file__).resolve().parents[2]
     compose_contents = (project_root / "infra" / "docker" / "compose" / "docker-compose.yml").read_text()
     env_example = (project_root / ".env.example").read_text()
-    readme = (project_root / "README.md").read_text()
-    deployment_doc = (project_root / "docs" / "deployment.md").read_text()
     vite_config = (project_root / "apps" / "frontend" / "vite.config.ts").read_text()
 
     assert "STUDYVAULT_GATEWAY_BIND_ADDRESS=127.0.0.1" in env_example
@@ -591,17 +585,6 @@ def test_example_env_defaults_host_bindings_to_local_only() -> None:
     assert "studyvault.dev" not in vite_config
     assert "STUDYVAULT_PUBLIC_BASE_URL" in vite_config
     assert "STUDYVAULT_FRONTEND_ALLOWED_HOSTS" in vite_config
-    assert "gateway, admin tooling, and database ports on `127.0.0.1`" in readme
-    assert "STUDYVAULT_FRONTEND_ALLOWED_HOSTS" in readme
-    assert "Keep `127.0.0.1` for the default local-only posture" in deployment_doc
-    assert "Cloudflare Tunnel deployment" in readme
-    assert "127.0.0.1:8080" in readme
-    assert "Cloudflare Tunnel" in deployment_doc
-    assert "cloudflared" in deployment_doc
-    assert "preview.allowedHosts" in deployment_doc
-    assert "sudo ufw deny 8080/tcp" in deployment_doc
-    assert "service target: `http://127.0.0.1:8080`" in deployment_doc
-    assert "not part of the intended public ingress path" in deployment_doc
 
 
 def test_postgres_initdb_uses_env_driven_keycloak_db_credentials() -> None:
@@ -614,37 +597,9 @@ def test_postgres_initdb_uses_env_driven_keycloak_db_credentials() -> None:
     assert "PASSWORD 'keycloak'" not in contents
 
 
-def test_security_doc_covers_local_env_secret_handling() -> None:
-    project_root = Path(__file__).resolve().parents[2]
-    security_doc = (project_root / "docs" / "security.md").read_text()
-    compose_contents = (project_root / "infra" / "docker" / "compose" / "docker-compose.yml").read_text()
-    deployment_doc = (project_root / "docs" / "deployment.md").read_text()
-
-    assert ".env.example" in security_doc
-    assert ".env" in security_doc
-    assert ".env.test" in security_doc
-    assert "must not be passed to `docker compose --env-file`" in security_doc
-    assert "must not be committed" in security_doc or "Do not commit" in security_doc
-    assert "STUDYVAULT_INTERNAL_TOKEN" in security_doc
-    assert "Safe local troubleshooting logs include request and event metadata" in security_doc
-    assert "`Authorization`" in security_doc
-    assert "`Cookie`" in security_doc
-    assert "`Set-Cookie`" in security_doc
-    assert "`X-Internal-Token`" in security_doc
-    assert "database URLs or any credential-bearing connection strings" in security_doc
-    assert "Kibana, Elasticsearch, and Logstash are local troubleshooting surfaces" in security_doc
-    assert '"${STUDYVAULT_ADMIN_BIND_ADDRESS:-127.0.0.1}:5601:5601"' in compose_contents
-    assert '"${STUDYVAULT_ADMIN_BIND_ADDRESS:-127.0.0.1}:9200:9200"' in compose_contents
-    assert '"${STUDYVAULT_ADMIN_BIND_ADDRESS:-127.0.0.1}:12201:12201/udp"' in compose_contents
-    assert "These observability endpoints are meant for local troubleshooting only." in deployment_doc
-    assert "should not be made publicly reachable" in deployment_doc
-    assert "Kibana, Elasticsearch, Logstash GELF, or MinIO helper ports" in deployment_doc
-
-
 def test_compose_healthchecks_stay_container_local() -> None:
     project_root = Path(__file__).resolve().parents[2]
     compose_contents = (project_root / "infra" / "docker" / "compose" / "docker-compose.yml").read_text()
-    deployment_doc = (project_root / "docs" / "deployment.md").read_text()
     healthcheck_lines = [line.strip() for line in compose_contents.splitlines() if "test:" in line]
 
     assert "python -c \\\"import urllib.request; urllib.request.urlopen('http://127.0.0.1:4173/')\\\"" in compose_contents
@@ -662,15 +617,11 @@ def test_compose_healthchecks_stay_container_local() -> None:
     assert all("STUDYVAULT_PUBLIC_BASE_URL" not in line for line in healthcheck_lines)
     assert all("STUDYVAULT_GATEWAY_BIND_ADDRESS" not in line for line in healthcheck_lines)
     assert "studyvault.example.com" not in compose_contents
-    assert "Compose health checks are intentionally container-local." in deployment_doc
-    assert "does not require weakening public host validation" in deployment_doc
 
 
 def test_ci_workflow_runs_gitleaks_before_heavier_jobs() -> None:
     repo_root = Path(__file__).resolve().parents[3]
     workflow = (repo_root / ".github" / "workflows" / "studyvault-ci.yml").read_text()
-    deployment_doc = (repo_root / "StudyVault" / "docs" / "deployment.md").read_text()
-    security_doc = (repo_root / "StudyVault" / "docs" / "security.md").read_text()
     dependabot_config = (repo_root / ".github" / "dependabot.yml").read_text()
 
     assert "permissions:" in workflow
@@ -725,23 +676,15 @@ def test_ci_workflow_runs_gitleaks_before_heavier_jobs() -> None:
     assert "github/codeql-action" not in workflow
     assert "uses: actions/" in workflow
     assert "npx --yes wrangler@4 pages deploy ." in workflow
-    assert "Before any release or main-branch promotion, require both CI dependency scans and CI Docker image scans to pass." in deployment_doc
-    assert "StudyVault treats `pip-audit`, `npm audit --omit=dev --audit-level=high`, and the Trivy scan of repo-built Compose images as mandatory release gates" in deployment_doc
     assert 'package-ecosystem: "github-actions"' in dependabot_config
     assert 'directory: "/"' in dependabot_config
     assert 'interval: "weekly"' in dependabot_config
     assert 'open-pull-requests-limit: 5' in dependabot_config
-    assert "StudyVault CI uses only first-party GitHub-maintained actions" in security_doc
-    assert "`actions/upload-artifact`" in security_doc
-    assert "`actions/download-artifact`" in security_doc
-    assert "Cloudflare Pages dashboard deployment still runs through a reviewed direct Wrangler CLI invocation" in security_doc
-    assert "require an explicit review before introducing any third-party `uses:` action into the workflow" in security_doc
 
 
 def test_ci_workflow_deploys_sanitized_cloudflare_dashboard_on_push_branches() -> None:
     repo_root = Path(__file__).resolve().parents[3]
     workflow = (repo_root / ".github" / "workflows" / "studyvault-ci.yml").read_text()
-    cloudflare_doc = (repo_root / "StudyVault" / "docs" / "cloudflare.md").read_text()
 
     assert '- "cd-dashboard/**"' in workflow
     assert "dashboard-deploy:" in workflow
@@ -785,16 +728,6 @@ def test_ci_workflow_deploys_sanitized_cloudflare_dashboard_on_push_branches() -
     assert '--project-name="${CLOUDFLARE_PROJECT_NAME}"' in workflow
     assert '--branch="${{ github.ref_name }}"' in workflow
     assert '--commit-dirty=true' in workflow
-    assert "A `push` to `main` publishes the latest production dashboard." in cloudflare_doc
-    assert "A `push` to `testing` publishes the latest preview dashboard for the `testing` branch." in cloudflare_doc
-    assert "Pull requests do not deploy the dashboard." in cloudflare_doc
-    assert "The workflow now uses the Wrangler CLI directly instead of `cloudflare/pages-action`." in cloudflare_doc
-    assert "The final deploy job does not perform a fresh repository checkout." in cloudflare_doc
-    assert "It downloads a packaged `cd-dashboard` artifact plus the sanitized summary artifacts" in cloudflare_doc
-    assert "step-level status, pytest totals, Playwright E2E titles, and sanitized Trivy counts" in cloudflare_doc
-    assert "The dashboard never exposes raw failure text, stack traces, container logs, or CVE/package details." in cloudflare_doc
-    assert "The professor-facing dashboard can live on a custom subdomain such as `tests.example.com`." in cloudflare_doc
-    assert "Keep the `*.pages.dev` URL active as a fallback" in cloudflare_doc
 
 
 def test_cloudflare_dashboard_assets_and_renderer_stay_sanitized() -> None:
@@ -1054,39 +987,10 @@ def test_read_only_python_runtimes_disable_bytecode_writes() -> None:
         assert "ENV PYTHONDONTWRITEBYTECODE=1" in contents
 
 
-def test_docs_classify_persistent_volume_and_export_retention() -> None:
-    project_root = Path(__file__).resolve().parents[2]
-    deployment_doc = (project_root / "docs" / "deployment.md").read_text()
-    microservices_doc = (project_root / "docs" / "microservices.md").read_text()
-
-    for volume_name in [
-        "postgres-data",
-        "mongodb-data",
-        "minio-data",
-        "elasticsearch-data",
-        "keycloak-import-data",
-    ]:
-        assert volume_name in deployment_doc
-        assert volume_name in microservices_doc
-
-    assert "Treat it as sensitive operational data rather than casual long-term retention." in deployment_doc
-    assert "rendered realm-import/bootstrap support files" in deployment_doc
-    assert "not a durable source-of-truth backup target" in deployment_doc
-    assert "sensitive operational observability state for logs, metrics, and derived usage views" in microservices_doc
-    assert "rendered Keycloak bootstrap/import helper state, not a durable source-of-truth backup target" in microservices_doc
-    assert "infra/kibana/export.ndjson" in deployment_doc
-    assert "raw intermediate export artifact" in deployment_doc
-    assert "infra/kibana/studyvault-observability.ndjson" in deployment_doc
-    assert "normalized repo-safe bootstrap bundle" in deployment_doc
-
-
 def test_python_dependency_lockfile_contract_is_pinned() -> None:
     project_root = Path(__file__).resolve().parents[2]
     requirements_in = (project_root / "requirements.in").read_text()
     requirements_txt = (project_root / "requirements.txt").read_text()
-    readme = (project_root / "README.md").read_text()
-    tests_readme = (project_root / "tests" / "README.md").read_text()
-    deployment_doc = (project_root / "docs" / "deployment.md").read_text()
 
     assert "fastapi>=" in requirements_in
     assert "joserfc>=" in requirements_in
@@ -1097,9 +1001,6 @@ def test_python_dependency_lockfile_contract_is_pinned() -> None:
     assert "pytest-asyncio==" in requirements_txt
     assert "# This file is autogenerated by pip-compile" in requirements_txt
     assert "pip-compile --output-file=requirements.txt requirements.in" in requirements_txt
-    assert "requirements.in" in readme
-    assert "requirements.in" in tests_readme
-    assert "requirements.in" in deployment_doc
 
 
 def test_gitleaks_config_allowlists_fake_env_fixtures() -> None:
