@@ -641,6 +641,7 @@ def test_ci_workflow_runs_gitleaks_before_heavier_jobs() -> None:
 
     assert "permissions:" in workflow
     assert "contents: read" in workflow
+    assert 'FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"' in workflow
     assert "secret-scan:" in workflow
     assert "actions/checkout@v6" in workflow
     assert "actions/setup-python@v6" in workflow
