@@ -229,9 +229,7 @@ build/
 .vscode/
 
 # LLMs
-.AGENTS/
+.agents/
+.codex/
 AGENTS.md
 .codex
-
-# Instructions
-IMPLEMENTATION_PLAN.md
