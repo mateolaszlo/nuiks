@@ -646,7 +646,7 @@ def test_ci_workflow_runs_gitleaks_before_heavier_jobs() -> None:
     assert "actions/setup-python@v6" in workflow
     assert "actions/setup-node@v6" in workflow
     assert "actions/upload-artifact@v6" in workflow
-    assert "actions/download-artifact@v5" in workflow
+    assert "actions/download-artifact@v6" in workflow
     assert "gitleaks/gitleaks-action" not in workflow
     assert "curl -sSL https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz" in workflow
     assert "--log-opts=\"$scan_range\"" in workflow
