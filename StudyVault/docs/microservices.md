@@ -51,8 +51,12 @@ Key dependencies:
 - `gateway`
 
 Key environment:
-- `VITE_KEYCLOAK_REALM`
-- `VITE_KEYCLOAK_CLIENT_ID`
+- `STUDYVAULT_PUBLIC_BASE_URL`
+- `STUDYVAULT_FRONTEND_ALLOWED_HOSTS`
+
+Notes:
+- auth-related `VITE_*` values are build-time inputs for the static Vite bundle, not runtime container configuration
+- changing runtime container environment variables after the image is built does not reconfigure the shipped frontend
 
 Exposure:
 - internal container port only
@@ -109,6 +113,10 @@ Key environment:
 - `KEYCLOAK_JWKS_URL`
 - `STUDYVAULT_INTERNAL_TOKEN`
 - `USER_STORAGE_QUOTA_BYTES`
+
+Notes:
+- `CATALOG_DATABASE_URL` is resolved from the shared `.env` contract in Compose rather than a hardcoded service literal
+- if `POSTGRES_DB`, `POSTGRES_USER`, or `POSTGRES_PASSWORD` are overridden, `CATALOG_DATABASE_URL` must describe the same database and credentials
 
 Exposure:
 - internal service
@@ -169,6 +177,9 @@ Key environment:
 - `KEYCLOAK_JWKS_URL`
 - `STUDYVAULT_INTERNAL_TOKEN`
 
+Notes:
+- `SEARCH_MONGODB_URL` is env-driven in Compose and defaults to the internal `mongodb` service
+
 Exposure:
 - internal service
 - public API reachable only through `gateway`
@@ -192,6 +203,9 @@ Key environment:
 - `KEYCLOAK_ISSUER_URL`
 - `KEYCLOAK_JWKS_URL`
 - `STUDYVAULT_INTERNAL_TOKEN`
+
+Notes:
+- `ACTIVITY_MONGODB_URL` is env-driven in Compose and defaults to the internal `mongodb` service
 
 Exposure:
 - internal service

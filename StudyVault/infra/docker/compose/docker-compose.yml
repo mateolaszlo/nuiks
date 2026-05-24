@@ -6,8 +6,6 @@ services:
     environment:
       STUDYVAULT_PUBLIC_BASE_URL: ${STUDYVAULT_PUBLIC_BASE_URL:-http://localhost:8080}
       STUDYVAULT_FRONTEND_ALLOWED_HOSTS: ${STUDYVAULT_FRONTEND_ALLOWED_HOSTS:-}
-      VITE_KEYCLOAK_REALM: studyvault
-      VITE_KEYCLOAK_CLIENT_ID: studyvault-frontend
     depends_on:
       keycloak:
         condition: service_healthy
@@ -75,9 +73,9 @@ services:
   postgres:
     image: postgres:16-alpine
     environment:
-      POSTGRES_DB: studyvault
-      POSTGRES_USER: studyvault
-      POSTGRES_PASSWORD: studyvault
+      POSTGRES_DB: ${POSTGRES_DB:-studyvault}
+      POSTGRES_USER: ${POSTGRES_USER:-studyvault}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-studyvault}
       KEYCLOAK_DB_USER: ${KEYCLOAK_DB_USER:-keycloak}
       KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:-studyvault-keycloak-db-password-change-me}
     ports:
@@ -182,7 +180,7 @@ services:
       STUDYVAULT_INTERNAL_TOKEN: ${STUDYVAULT_INTERNAL_TOKEN:-studyvault-internal-token-change-me}
       KEYCLOAK_ISSUER_URL: ${STUDYVAULT_PUBLIC_BASE_URL:-http://localhost:8080}/realms/studyvault
       KEYCLOAK_JWKS_URL: http://keycloak:8080/realms/studyvault/protocol/openid-connect/certs
-      CATALOG_DATABASE_URL: postgresql+psycopg://studyvault:studyvault@postgres:5432/studyvault
+      CATALOG_DATABASE_URL: ${CATALOG_DATABASE_URL:-postgresql+psycopg://studyvault:studyvault@postgres:5432/studyvault}
       USER_STORAGE_QUOTA_BYTES: ${USER_STORAGE_QUOTA_BYTES:-10737418240}
     depends_on:
       postgres:
@@ -215,7 +213,7 @@ services:
       STUDYVAULT_INTERNAL_TOKEN: ${STUDYVAULT_INTERNAL_TOKEN:-studyvault-internal-token-change-me}
       KEYCLOAK_ISSUER_URL: ${STUDYVAULT_PUBLIC_BASE_URL:-http://localhost:8080}/realms/studyvault
       KEYCLOAK_JWKS_URL: http://keycloak:8080/realms/studyvault/protocol/openid-connect/certs
-      SEARCH_MONGODB_URL: mongodb://mongodb:27017
+      SEARCH_MONGODB_URL: ${SEARCH_MONGODB_URL:-mongodb://mongodb:27017}
     depends_on:
       mongodb:
         condition: service_healthy
@@ -250,7 +248,7 @@ services:
       KEYCLOAK_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:-${KC_BOOTSTRAP_ADMIN_USERNAME:-admin}}
       KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-${KC_BOOTSTRAP_ADMIN_PASSWORD:-admin}}
       MAX_REGISTERED_USERS: ${MAX_REGISTERED_USERS:-20}
-      ACTIVITY_MONGODB_URL: mongodb://mongodb:27017
+      ACTIVITY_MONGODB_URL: ${ACTIVITY_MONGODB_URL:-mongodb://mongodb:27017}
     depends_on:
       mongodb:
         condition: service_healthy

@@ -57,6 +57,9 @@ def test_docker_compose_config_contains_required_services() -> None:
     assert "KC_DB_PASSWORD: keycloak" not in result.stdout
     assert "KEYCLOAK_DB_USER: keycloak" in result.stdout
     assert "KEYCLOAK_DB_PASSWORD: studyvault-keycloak-db-password-change-me" in result.stdout
+    assert "POSTGRES_DB: studyvault" in result.stdout
+    assert "POSTGRES_USER: studyvault" in result.stdout
+    assert "POSTGRES_PASSWORD: studyvault" in result.stdout
     assert "/docker-entrypoint-initdb.d" in result.stdout
     assert "metricbeat.yml" in result.stdout
     assert "/usr/share/metricbeat/metricbeat.yml" in result.stdout
@@ -82,6 +85,9 @@ def test_docker_compose_config_contains_required_services() -> None:
     assert "FILE_S3_SECRET_KEY:" in result.stdout
     assert "FILE_S3_BUCKET:" in result.stdout
     assert "FILE_S3_REGION: us-east-1" in result.stdout
+    assert "CATALOG_DATABASE_URL:" in result.stdout
+    assert "SEARCH_MONGODB_URL:" in result.stdout
+    assert "ACTIVITY_MONGODB_URL:" in result.stdout
     assert "KEYCLOAK_ADMIN_USERNAME: admin" in result.stdout
     assert "KEYCLOAK_ADMIN_PASSWORD: admin" in result.stdout
     assert "MAX_REGISTERED_USERS: \"20\"" in result.stdout
@@ -576,6 +582,15 @@ def test_example_env_defaults_host_bindings_to_local_only() -> None:
     assert "STUDYVAULT_FRONTEND_ALLOWED_HOSTS=" in env_example
     assert "STUDYVAULT_ADMIN_BIND_ADDRESS=127.0.0.1" in env_example
     assert "STUDYVAULT_DB_BIND_ADDRESS=127.0.0.1" in env_example
+    assert "POSTGRES_DB=studyvault" in env_example
+    assert "POSTGRES_USER=studyvault" in env_example
+    assert "POSTGRES_PASSWORD=studyvault" in env_example
+    assert 'POSTGRES_DB: ${POSTGRES_DB:-studyvault}' in compose_contents
+    assert 'POSTGRES_USER: ${POSTGRES_USER:-studyvault}' in compose_contents
+    assert 'POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-studyvault}' in compose_contents
+    assert 'CATALOG_DATABASE_URL: ${CATALOG_DATABASE_URL:-postgresql+psycopg://studyvault:studyvault@postgres:5432/studyvault}' in compose_contents
+    assert 'SEARCH_MONGODB_URL: ${SEARCH_MONGODB_URL:-mongodb://mongodb:27017}' in compose_contents
+    assert 'ACTIVITY_MONGODB_URL: ${ACTIVITY_MONGODB_URL:-mongodb://mongodb:27017}' in compose_contents
     assert '"${STUDYVAULT_GATEWAY_BIND_ADDRESS:-0.0.0.0}:8080:80"' in compose_contents
     assert 'STUDYVAULT_PUBLIC_BASE_URL: ${STUDYVAULT_PUBLIC_BASE_URL:-http://localhost:8080}' in compose_contents
     assert 'STUDYVAULT_FRONTEND_ALLOWED_HOSTS: ${STUDYVAULT_FRONTEND_ALLOWED_HOSTS:-}' in compose_contents
@@ -879,6 +894,7 @@ def test_frontend_runtime_image_is_static_non_node_runtime() -> None:
     dockerfile = (project_root / "apps" / "frontend" / "Dockerfile").read_text()
     compose_contents = (project_root / "infra" / "docker" / "compose" / "docker-compose.yml").read_text()
     serve_dist = (project_root / "apps" / "frontend" / "serve_dist.py").read_text()
+    keycloak_auth = (project_root / "apps" / "frontend" / "src" / "auth" / "keycloak.ts").read_text()
 
     assert "FROM node:20-alpine AS build" in dockerfile
     assert "FROM python:3.12-slim" in dockerfile
@@ -891,9 +907,14 @@ def test_frontend_runtime_image_is_static_non_node_runtime() -> None:
     assert 'CMD ["npm", "run", "preview", "--", "--host", "0.0.0.0", "--port", "4173"]' not in dockerfile
     assert 'CMD ["python", "/app/serve_dist.py"]' in dockerfile
     assert "EXPOSE 4173" in dockerfile
+    assert "VITE_KEYCLOAK_REALM" not in compose_contents
+    assert "VITE_KEYCLOAK_CLIENT_ID" not in compose_contents
     assert "ThreadingHTTPServer" in serve_dist
     assert 'PORT = int(os.environ.get("PORT", "4173"))' in serve_dist
     assert 'self.path = "/index.html"' in serve_dist
+    assert "import.meta.env.VITE_KEYCLOAK_URL" in keycloak_auth
+    assert "import.meta.env.VITE_KEYCLOAK_REALM" in keycloak_auth
+    assert "import.meta.env.VITE_KEYCLOAK_CLIENT_ID" in keycloak_auth
     assert 'test: ["CMD-SHELL", "python -c \\"import urllib.request; urllib.request.urlopen(\'http://127.0.0.1:4173/\')\\""]' in compose_contents
     assert "set $frontend_upstream http://frontend:4173;" in (
         project_root / "infra" / "nginx" / "nginx.conf.template"

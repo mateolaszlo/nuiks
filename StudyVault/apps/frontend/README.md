@@ -44,6 +44,8 @@ The frontend uses `keycloak-js` and is configured for the local gateway origin:
 - realm: `studyvault`
 - client: `studyvault-frontend`
 
+Auth-related `VITE_*` values are part of the static Vite build contract in the current Docker setup. The frontend image is built into static assets first and the runtime container only serves the generated `dist/` files, so changing container runtime environment variables after build does not reconfigure the shipped browser bundle. If you need different `VITE_KEYCLOAK_*` values, rebuild the frontend image with those values present during `npm run build`.
+
 Vite host validation for `npm run dev` and `npm run preview` derives its allowed hostname from `STUDYVAULT_PUBLIC_BASE_URL`. Add extra aliases through `STUDYVAULT_FRONTEND_ALLOWED_HOSTS` when you need additional tunnel or preview hostnames.
 
 ## Scripts
