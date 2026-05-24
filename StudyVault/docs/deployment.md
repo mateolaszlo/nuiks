@@ -114,6 +114,8 @@ Compose health checks are intentionally container-local. They probe `127.0.0.1`,
 
 Keycloak now uses a dedicated PostgreSQL role created from `KEYCLOAK_DB_USER` and `KEYCLOAK_DB_PASSWORD`. Leave the username at `keycloak` unless you have a reason to change it, but set a non-default database password before any VM or shared-host deployment. The same values are consumed by both the Postgres init script and the Keycloak container, so they must stay in sync.
 
+The Compose stack now resolves `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `CATALOG_DATABASE_URL`, `SEARCH_MONGODB_URL`, and `ACTIVITY_MONGODB_URL` from the shared `.env` contract rather than hardcoded service literals. If you override the Postgres container credentials, keep `CATALOG_DATABASE_URL` aligned with the same database name, username, password, and host.
+
 The activity-service admin APIs authenticate to Keycloak with `KEYCLOAK_ADMIN_USERNAME` and `KEYCLOAK_ADMIN_PASSWORD`. If those are unset, StudyVault falls back to `KC_BOOTSTRAP_ADMIN_USERNAME` and `KC_BOOTSTRAP_ADMIN_PASSWORD`, so the example environment keeps them aligned by default.
 
 The frontend profile menu links into Keycloak Account Management through Keycloak-generated URLs rather than hardcoded `/realms/.../account` paths. That preserves Keycloak's own `referrer` and `referrer_uri` query parameters for the account console and password screen.
