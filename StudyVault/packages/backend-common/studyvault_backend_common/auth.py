@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
 from functools import lru_cache
+from time import time
 from typing import Annotated, Any
 
 import httpx
@@ -20,6 +21,7 @@ from .models import AuthenticatedUser
 security = HTTPBearer(auto_error=False)
 ALLOWED_JWT_ALGORITHMS = ("RS256",)
 DEFAULT_PUBLIC_TOKEN_AUDIENCE = "studyvault-frontend"
+JWT_TIME_CLAIM_LEEWAY_SECONDS = 60
 logger = get_logger(__name__)
 
 
@@ -106,6 +108,16 @@ def _normalize_audience_values(value: Any) -> list[str]:
     if isinstance(value, (list, tuple)):
         return [candidate for candidate in value if isinstance(candidate, str) and candidate]
     return []
+
+
+def _validate_standard_public_claims(claims: dict[str, Any]) -> None:
+    claims_registry = joserfc_jwt.JWTClaimsRegistry(
+        now=int(time()),
+        leeway=JWT_TIME_CLAIM_LEEWAY_SECONDS,
+        exp={"essential": True},
+        sub={"essential": True},
+    )
+    claims_registry.validate(claims)
 
 
 def _log_public_token_rejection(
@@ -237,6 +249,22 @@ def build_auth_dependency(settings_provider: Callable[[], AuthSettings]) -> Call
                 issuer=None,
                 audience=None,
                 authorized_party=None,
+                token_kid=unverified_header.get("kid"),
+            )
+            raise api_error(
+                status_code=401,
+                detail="Invalid token",
+                code="invalid_token",
+                category="auth",
+            ) from exc
+        try:
+            _validate_standard_public_claims(claims)
+        except Exception as exc:  # pragma: no cover - exact library exception is not important
+            _log_public_token_rejection(
+                reason="claims_validation_failed",
+                issuer=claims.get("iss"),
+                audience=claims.get("aud"),
+                authorized_party=claims.get("azp"),
                 token_kid=unverified_header.get("kid"),
             )
             raise api_error(

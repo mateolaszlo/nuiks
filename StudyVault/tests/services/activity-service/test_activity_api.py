@@ -196,6 +196,7 @@ def test_admin_routes_return_users_audit_and_health(monkeypatch: pytest.MonkeyPa
             "email": "admin@example.com",
             "preferred_username": "admin",
             "realm_access": {"roles": ["user", STUDYVAULT_ADMIN_ROLE]},
+            "exp": int(datetime.now(timezone.utc).timestamp()) + 3600,
         },
     )
 
@@ -308,6 +309,7 @@ def test_admin_audit_rejects_limit_above_max(monkeypatch: pytest.MonkeyPatch) ->
             "email": "admin@example.com",
             "preferred_username": "admin",
             "realm_access": {"roles": ["user", STUDYVAULT_ADMIN_ROLE]},
+            "exp": int(datetime.now(timezone.utc).timestamp()) + 3600,
         },
     )
 
@@ -348,6 +350,7 @@ def test_admin_errors_rejects_limit_below_one(monkeypatch: pytest.MonkeyPatch) -
             "email": "admin@example.com",
             "preferred_username": "admin",
             "realm_access": {"roles": ["user", STUDYVAULT_ADMIN_ROLE]},
+            "exp": int(datetime.now(timezone.utc).timestamp()) + 3600,
         },
     )
 

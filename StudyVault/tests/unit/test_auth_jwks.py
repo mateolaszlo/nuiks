@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+from time import time
 from typing import Any
 
 import pytest
@@ -10,6 +11,7 @@ from fastapi.testclient import TestClient
 from studyvault_backend_common.auth import (
     DEFAULT_PUBLIC_TOKEN_AUDIENCE,
     AuthSettings,
+    _validate_standard_public_claims,
     build_auth_dependency,
     resolve_public_token_audience,
 )
@@ -29,6 +31,21 @@ TEST_RSA_JWK = {
 class FakeJwksCache:
     async def get(self, jwks_url: str) -> dict[str, Any]:
         return {"keys": [TEST_RSA_JWK]}
+
+
+def _valid_claims(**overrides: Any) -> dict[str, Any]:
+    claims = {
+        "sub": "user-1",
+        "iss": "http://issuer.test/realms/studyvault",
+        "aud": "studyvault-frontend",
+        "azp": "studyvault-frontend",
+        "email": "demo@example.com",
+        "preferred_username": "demo",
+        "realm_access": {"roles": ["user"]},
+        "exp": int(time()) + 3600,
+    }
+    claims.update(overrides)
+    return claims
 
 
 def test_resolve_public_token_audience_prefers_explicit_setting() -> None:
@@ -56,15 +73,7 @@ def test_auth_dependency_builds_user_from_valid_claims(monkeypatch: pytest.Monke
     
     def fake_decode(*args, **kwargs):
         decode_calls["kwargs"] = kwargs
-        return {
-            "sub": "user-1",
-            "iss": "http://issuer.test/realms/studyvault",
-            "aud": "studyvault-frontend",
-            "azp": "studyvault-frontend",
-            "email": "demo@example.com",
-            "preferred_username": "demo",
-            "realm_access": {"roles": ["user"]},
-        }
+        return _valid_claims()
 
     monkeypatch.setattr("studyvault_backend_common.auth.jwt.decode", fake_decode)
 
@@ -176,13 +185,7 @@ def test_auth_dependency_rejects_token_missing_subject_claim(monkeypatch: pytest
     )
     monkeypatch.setattr(
         "studyvault_backend_common.auth.jwt.decode",
-        lambda *args, **kwargs: {
-            "iss": "http://issuer.test/realms/studyvault",
-            "aud": "studyvault-frontend",
-            "email": "demo@example.com",
-            "preferred_username": "demo",
-            "realm_access": {"roles": ["user"]},
-        },
+        lambda *args, **kwargs: _valid_claims(sub=None),
     )
 
     dependency = build_auth_dependency(
@@ -290,14 +293,12 @@ def test_auth_dependency_preserves_admin_role(monkeypatch: pytest.MonkeyPatch) -
     )
     monkeypatch.setattr(
         "studyvault_backend_common.auth.jwt.decode",
-        lambda *args, **kwargs: {
-            "sub": "admin-1",
-            "iss": "http://issuer.test/realms/studyvault",
-            "aud": "studyvault-frontend",
-            "email": "admin@example.com",
-            "preferred_username": "admin",
-            "realm_access": {"roles": ["user", STUDYVAULT_ADMIN_ROLE]},
-        },
+        lambda *args, **kwargs: _valid_claims(
+            sub="admin-1",
+            email="admin@example.com",
+            preferred_username="admin",
+            realm_access={"roles": ["user", STUDYVAULT_ADMIN_ROLE]},
+        ),
     )
 
     dependency = build_auth_dependency(
@@ -329,14 +330,7 @@ def test_auth_dependency_binds_identity_context(monkeypatch: pytest.MonkeyPatch)
     )
     monkeypatch.setattr(
         "studyvault_backend_common.auth.jwt.decode",
-        lambda *args, **kwargs: {
-            "sub": "user-42",
-            "iss": "http://issuer.test/realms/studyvault",
-            "aud": "studyvault-frontend",
-            "email": "demo@example.com",
-            "preferred_username": "demo",
-            "realm_access": {"roles": ["user"]},
-        },
+        lambda *args, **kwargs: _valid_claims(sub="user-42"),
     )
 
     dependency = build_auth_dependency(
@@ -381,14 +375,12 @@ def test_auth_dependency_accepts_token_with_matching_azp_when_audience_differs(m
     )
     monkeypatch.setattr(
         "studyvault_backend_common.auth.jwt.decode",
-        lambda *args, **kwargs: {
-            "sub": "user-azp",
-            "iss": "http://issuer.test/realms/studyvault",
-            "aud": "account",
-            "azp": "studyvault-frontend",
-            "preferred_username": "azp-user",
-            "realm_access": {"roles": ["user"]},
-        },
+        lambda *args, **kwargs: _valid_claims(
+            sub="user-azp",
+            aud="account",
+            azp="studyvault-frontend",
+            preferred_username="azp-user",
+        ),
     )
 
     dependency = build_auth_dependency(
@@ -415,14 +407,12 @@ def test_auth_dependency_rejects_token_with_wrong_audience_and_azp(monkeypatch: 
     )
     monkeypatch.setattr(
         "studyvault_backend_common.auth.jwt.decode",
-        lambda *args, **kwargs: {
-            "sub": "user-bad",
-            "iss": "http://issuer.test/realms/studyvault",
-            "aud": "account",
-            "azp": "other-client",
-            "preferred_username": "bad-user",
-            "realm_access": {"roles": ["user"]},
-        },
+        lambda *args, **kwargs: _valid_claims(
+            sub="user-bad",
+            aud="account",
+            azp="other-client",
+            preferred_username="bad-user",
+        ),
     )
 
     dependency = build_auth_dependency(
@@ -440,3 +430,124 @@ def test_auth_dependency_rejects_token_with_wrong_audience_and_azp(monkeypatch: 
 
     assert exc.value.status_code == 401
     assert getattr(exc.value, "code", None) == "invalid_token"
+
+
+def test_auth_dependency_rejects_missing_exp_claim(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("studyvault_backend_common.auth.get_jwks_cache", lambda: FakeJwksCache())
+    monkeypatch.setattr(
+        "studyvault_backend_common.auth.jwt.get_unverified_header",
+        lambda token: {"kid": "test-kid", "alg": "RS256"},
+    )
+    monkeypatch.setattr(
+        "studyvault_backend_common.auth.jwt.decode",
+        lambda *args, **kwargs: _valid_claims(exp=None),
+    )
+
+    dependency = build_auth_dependency(
+        lambda: AuthSettings(
+            issuer="http://issuer.test/realms/studyvault",
+            jwks_url="http://issuer.test/certs",
+            audience="studyvault-frontend",
+            client_id="studyvault-frontend",
+            auth_disabled=False,
+        )
+    )
+
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(dependency(credentials=type("Creds", (), {"credentials": "missing-exp-token"})()))
+
+    assert exc.value.status_code == 401
+    assert getattr(exc.value, "code", None) == "invalid_token"
+
+
+def test_auth_dependency_rejects_expired_token_claim(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("studyvault_backend_common.auth.get_jwks_cache", lambda: FakeJwksCache())
+    monkeypatch.setattr(
+        "studyvault_backend_common.auth.jwt.get_unverified_header",
+        lambda token: {"kid": "test-kid", "alg": "RS256"},
+    )
+    monkeypatch.setattr(
+        "studyvault_backend_common.auth.jwt.decode",
+        lambda *args, **kwargs: _valid_claims(exp=int(time()) - 120),
+    )
+
+    dependency = build_auth_dependency(
+        lambda: AuthSettings(
+            issuer="http://issuer.test/realms/studyvault",
+            jwks_url="http://issuer.test/certs",
+            audience="studyvault-frontend",
+            client_id="studyvault-frontend",
+            auth_disabled=False,
+        )
+    )
+
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(dependency(credentials=type("Creds", (), {"credentials": "expired-token"})()))
+
+    assert exc.value.status_code == 401
+    assert getattr(exc.value, "code", None) == "invalid_token"
+
+
+def test_auth_dependency_rejects_future_nbf_claim(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("studyvault_backend_common.auth.get_jwks_cache", lambda: FakeJwksCache())
+    monkeypatch.setattr(
+        "studyvault_backend_common.auth.jwt.get_unverified_header",
+        lambda token: {"kid": "test-kid", "alg": "RS256"},
+    )
+    monkeypatch.setattr(
+        "studyvault_backend_common.auth.jwt.decode",
+        lambda *args, **kwargs: _valid_claims(nbf=int(time()) + 120),
+    )
+
+    dependency = build_auth_dependency(
+        lambda: AuthSettings(
+            issuer="http://issuer.test/realms/studyvault",
+            jwks_url="http://issuer.test/certs",
+            audience="studyvault-frontend",
+            client_id="studyvault-frontend",
+            auth_disabled=False,
+        )
+    )
+
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(dependency(credentials=type("Creds", (), {"credentials": "future-nbf-token"})()))
+
+    assert exc.value.status_code == 401
+    assert getattr(exc.value, "code", None) == "invalid_token"
+
+
+def test_auth_dependency_rejects_future_iat_claim(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("studyvault_backend_common.auth.get_jwks_cache", lambda: FakeJwksCache())
+    monkeypatch.setattr(
+        "studyvault_backend_common.auth.jwt.get_unverified_header",
+        lambda token: {"kid": "test-kid", "alg": "RS256"},
+    )
+    monkeypatch.setattr(
+        "studyvault_backend_common.auth.jwt.decode",
+        lambda *args, **kwargs: _valid_claims(iat=int(time()) + 120),
+    )
+
+    dependency = build_auth_dependency(
+        lambda: AuthSettings(
+            issuer="http://issuer.test/realms/studyvault",
+            jwks_url="http://issuer.test/certs",
+            audience="studyvault-frontend",
+            client_id="studyvault-frontend",
+            auth_disabled=False,
+        )
+    )
+
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(dependency(credentials=type("Creds", (), {"credentials": "future-iat-token"})()))
+
+    assert exc.value.status_code == 401
+    assert getattr(exc.value, "code", None) == "invalid_token"
+
+
+def test_standard_public_claim_validation_accepts_optional_nbf_and_iat_when_current() -> None:
+    claims = _valid_claims(
+        nbf=int(time()) - 30,
+        iat=int(time()) - 30,
+    )
+
+    _validate_standard_public_claims(claims)

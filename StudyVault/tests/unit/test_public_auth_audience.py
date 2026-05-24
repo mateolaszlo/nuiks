@@ -25,6 +25,21 @@ class FakeJwksCache:
         return {"keys": [TEST_RSA_JWK]}
 
 
+def _valid_claims(**overrides: Any) -> dict[str, Any]:
+    claims = {
+        "sub": "user-1",
+        "iss": "http://keycloak.test/realms/studyvault",
+        "email": "demo@example.com",
+        "preferred_username": "demo",
+        "realm_access": {"roles": ["user", STUDYVAULT_ADMIN_ROLE]},
+        "aud": "studyvault-frontend",
+        "azp": "studyvault-frontend",
+        "exp": 4102444800,
+    }
+    claims.update(overrides)
+    return claims
+
+
 class FakeFileDownstream:
     async def fetch_catalog_file(self, file_id: str, owner_id: str, *, bearer_token: str):
         raise ServiceClientError(
@@ -88,15 +103,7 @@ def test_public_services_validate_jwt_audience(
 
     def fake_decode(*args, **kwargs):
         decode_calls.append(kwargs)
-        return {
-            "sub": "user-1",
-            "iss": "http://keycloak.test/realms/studyvault",
-            "email": "demo@example.com",
-            "preferred_username": "demo",
-            "realm_access": {"roles": ["user", STUDYVAULT_ADMIN_ROLE]},
-            "aud": "studyvault-frontend",
-            "azp": "studyvault-frontend",
-        }
+        return _valid_claims()
 
     monkeypatch.setattr("studyvault_backend_common.auth.jwt.decode", fake_decode)
 
@@ -125,15 +132,7 @@ def test_public_services_use_explicit_public_token_audience_override(
 
     def fake_decode(*args, **kwargs):
         decode_calls.append(kwargs)
-        return {
-            "sub": "user-1",
-            "iss": "http://keycloak.test/realms/studyvault",
-            "email": "demo@example.com",
-            "preferred_username": "demo",
-            "realm_access": {"roles": ["user", STUDYVAULT_ADMIN_ROLE]},
-            "aud": "studyvault-api",
-            "azp": "studyvault-frontend",
-        }
+        return _valid_claims(aud="studyvault-api")
 
     monkeypatch.setattr("studyvault_backend_common.auth.jwt.decode", fake_decode)
 
@@ -161,15 +160,7 @@ def test_public_services_accept_matching_azp_when_audience_differs(
 
     def fake_decode(*args, **kwargs):
         decode_calls.append(kwargs)
-        return {
-            "sub": "user-1",
-            "iss": "http://keycloak.test/realms/studyvault",
-            "email": "demo@example.com",
-            "preferred_username": "demo",
-            "realm_access": {"roles": ["user"]},
-            "aud": "account",
-            "azp": "studyvault-frontend",
-        }
+        return _valid_claims(realm_access={"roles": ["user"]}, aud="account", azp="studyvault-frontend")
 
     monkeypatch.setattr("studyvault_backend_common.auth.jwt.decode", fake_decode)
 
