@@ -99,7 +99,7 @@ test("login, upload, search, activity, download, and log ingestion", async ({ pa
   await searchSurface.getByRole("button", { name: "Close Search" }).click();
   await expect(page.getByRole("heading", { name: "Search Results" })).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Activity" }).click();
+  await page.locator("header.topbar").getByRole("button", { name: "Activity", exact: true }).click();
   const activitySurface = page
     .locator("section")
     .filter({ has: page.getByRole("heading", { name: "Recent Activity" }) })
@@ -265,6 +265,9 @@ test("file can be dragged into a folder tile", async ({ page }) => {
   await fileRow.dragTo(folderRow);
 
   await expect(driveSurface.locator(".drive-tile").filter({ hasText: filename })).toHaveCount(0);
+  await folderRow.dblclick();
+  await expect(page.locator(".breadcrumb-current")).toContainText(folderName);
+  await expect(page.locator(".drive-tile").filter({ hasText: filename }).first()).toBeVisible({ timeout: 60_000 });
 });
 
 test("external files can be dropped onto the current drive surface and enter the upload queue", async ({ page }) => {
@@ -623,7 +626,7 @@ test("context menu info opens details and selection overrides activity panel", a
   const fileRow = driveSurface.locator(".drive-tile").filter({ hasText: filename }).first();
   await expect(fileRow).toBeVisible({ timeout: 60_000 });
 
-  await page.getByRole("button", { name: "Activity" }).click();
+  await page.locator("header.topbar").getByRole("button", { name: "Activity", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Recent Activity" })).toBeVisible();
 
   await fileRow.getByRole("button", { name: `More actions for ${filename}` }).click();
