@@ -41,6 +41,77 @@ def test_search_matches_filename_and_tag_for_authenticated_user() -> None:
     assert payload[0]["kind"] == "file"
 
 
+def test_search_ignores_application_octet_stream_as_searchable_mime_type() -> None:
+    module = load_service_module("search")
+    repository = module.InMemorySearchRepository(
+        seed=[
+            FileRecord.create(
+                owner_id="test-user",
+                filename="microservices.md",
+                mime_type="application/octet-stream",
+                size=100,
+                tags=[],
+            )
+        ]
+    )
+    app = module.create_app(repository=repository)
+
+    with TestClient(app) as client:
+        response = client.get("/api/search?q=application", headers={"authorization": "Bearer fake"})
+
+    assert response.status_code == 200
+    assert response.json() == []
+
+
+def test_search_keeps_meaningful_mime_type_matches() -> None:
+    module = load_service_module("search")
+    repository = module.InMemorySearchRepository(
+        seed=[
+            FileRecord.create(
+                owner_id="test-user",
+                filename="lecture-notes",
+                mime_type="application/pdf",
+                size=100,
+                tags=[],
+            )
+        ]
+    )
+    app = module.create_app(repository=repository)
+
+    with TestClient(app) as client:
+        response = client.get("/api/search?q=pdf", headers={"authorization": "Bearer fake"})
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert len(payload) == 1
+    assert payload[0]["name"] == "lecture-notes"
+
+
+def test_search_octet_stream_file_still_matches_filename_and_tags() -> None:
+    module = load_service_module("search")
+    repository = module.InMemorySearchRepository(
+        seed=[
+            FileRecord.create(
+                owner_id="test-user",
+                filename="microservices.md",
+                mime_type="application/octet-stream",
+                size=100,
+                tags=["distributed"],
+            )
+        ]
+    )
+    app = module.create_app(repository=repository)
+
+    with TestClient(app) as client:
+        by_name = client.get("/api/search?q=micro", headers={"authorization": "Bearer fake"})
+        by_tag = client.get("/api/search?q=distributed", headers={"authorization": "Bearer fake"})
+
+    assert by_name.status_code == 200
+    assert len(by_name.json()) == 1
+    assert by_tag.status_code == 200
+    assert len(by_tag.json()) == 1
+
+
 def test_search_old_unversioned_public_path_returns_not_found() -> None:
     module = load_service_module("search")
     app = module.create_app(repository=module.InMemorySearchRepository())
@@ -514,9 +585,30 @@ def test_mongo_search_escapes_regex_metacharacters() -> None:
     expected_pattern = re.escape("math.*[notes]")
     assert observed_filter["owner_id"] == "test-user"
     assert observed_filter["$or"][0]["name"]["$regex"] == expected_pattern
-    assert observed_filter["$or"][1]["mime_type"]["$regex"] == expected_pattern
+    assert observed_filter["$or"][1]["$and"][0]["mime_type"]["$nin"] == ["application/octet-stream"]
+    assert observed_filter["$or"][1]["$and"][1]["mime_type"]["$regex"] == expected_pattern
     assert observed_filter["$or"][2]["tags"]["$regex"] == expected_pattern
     assert observed_filter["$or"][0]["name"]["$options"] == "i"
+
+
+def test_mongo_search_excludes_application_octet_stream_from_mime_matches() -> None:
+    module = load_service_module("search")
+    repository = module.MongoSearchRepository("mongodb://example.test:27017", "studyvault_search")
+    observed_filter = {}
+
+    class FakeCursor:
+        def sort(self, field: str, direction: int):
+            return []
+
+    class FakeCollection:
+        def find(self, query):
+            observed_filter.update(query)
+            return FakeCursor()
+
+    repository.collection = FakeCollection()
+    repository.search("test-user", "application")
+
+    assert observed_filter["$or"][1]["$and"][0]["mime_type"]["$nin"] == ["application/octet-stream"]
 
 
 def test_mongo_search_excludes_trashed_files_by_default() -> None:

@@ -10,6 +10,13 @@ from pymongo import DESCENDING, MongoClient
 from studyvault_backend_common.models import DriveItem, FileRecord
 
 
+NON_SEARCHABLE_MIME_TYPES = {"application/octet-stream"}
+
+
+def _is_searchable_mime_type(mime_type: str | None) -> bool:
+    return bool(mime_type) and mime_type.lower() not in NON_SEARCHABLE_MIME_TYPES
+
+
 class SearchRepository(Protocol):
     def index_item(self, item: DriveItem) -> DriveItem: ...
 
@@ -72,7 +79,7 @@ class InMemorySearchRepository:
             and (parent_id is None or item.parent_folder_id == parent_id)
             and (
                 lowered in item.name.lower()
-                or lowered in (item.mime_type or "").lower()
+                or (_is_searchable_mime_type(item.mime_type) and lowered in item.mime_type.lower())
                 or any(lowered in tag.lower() for tag in item.tags)
             )
         ]
@@ -131,7 +138,7 @@ class MongoSearchRepository:
             "owner_id": owner_id,
             "$or": [
                 {"name": regex},
-                {"mime_type": regex},
+                {"$and": [{"mime_type": {"$nin": sorted(NON_SEARCHABLE_MIME_TYPES)}}, {"mime_type": regex}]},
                 {"tags": regex},
             ],
         }
