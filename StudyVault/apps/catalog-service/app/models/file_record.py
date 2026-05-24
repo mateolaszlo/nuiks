@@ -23,18 +23,21 @@ class FolderRow(Base):
             "normalized_name",
             unique=True,
             sqlite_where=text("trashed_at IS NULL"),
+            postgresql_where=text("trashed_at IS NULL"),
         ),
         Index(
             "idx_folders_owner_parent_active",
             "owner_id",
             "parent_folder_id",
             sqlite_where=text("trashed_at IS NULL"),
+            postgresql_where=text("trashed_at IS NULL"),
         ),
         Index(
             "idx_folders_owner_purge_after",
             "owner_id",
             "purge_after",
             sqlite_where=text("trashed_at IS NOT NULL"),
+            postgresql_where=text("trashed_at IS NOT NULL"),
         ),
         Index("idx_folders_owner_trashed_at", "owner_id", "trashed_at"),
     )
@@ -70,18 +73,21 @@ class FileRow(Base):
             text("lower(filename)"),
             unique=True,
             sqlite_where=text("trashed_at IS NULL"),
+            postgresql_where=text("trashed_at IS NULL"),
         ),
         Index(
             "idx_files_owner_parent_active",
             "owner_id",
             "parent_folder_id",
             sqlite_where=text("trashed_at IS NULL"),
+            postgresql_where=text("trashed_at IS NULL"),
         ),
         Index(
             "idx_files_owner_purge_after",
             "owner_id",
             "purge_after",
             sqlite_where=text("trashed_at IS NOT NULL"),
+            postgresql_where=text("trashed_at IS NOT NULL"),
         ),
         Index("idx_files_owner_trashed_at", "owner_id", "trashed_at"),
     )

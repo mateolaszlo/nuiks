@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -17,12 +18,50 @@ def build_repository():
     return repository
 
 
+def build_postgres_repository():
+    database_url = os.getenv("STUDYVAULT_TEST_POSTGRES_URL")
+    if not database_url:
+        pytest.skip("STUDYVAULT_TEST_POSTGRES_URL is not configured for PostgreSQL repository tests")
+    module = load_service_module("catalog", "app.repositories.catalog")
+    repository = module.SqlAlchemyCatalogRepository(database_url)
+    module.Base.metadata.drop_all(repository.engine)
+    repository.create_tables()
+    return module, repository
+
+
 def test_create_tables_bootstraps_files_and_folders() -> None:
     repository = build_repository()
 
     tables = set(inspect(repository.engine).get_table_names())
 
     assert tables == {"files", "folders"}
+
+
+def test_catalog_partial_indexes_define_sqlite_and_postgres_predicates() -> None:
+    module = load_service_module("catalog", "app.models.file_record")
+
+    expected_partial_indexes = {
+        "uq_folders_active_sibling_name": "trashed_at IS NULL",
+        "idx_folders_owner_parent_active": "trashed_at IS NULL",
+        "idx_folders_owner_purge_after": "trashed_at IS NOT NULL",
+        "uq_files_active_sibling_name": "trashed_at IS NULL",
+        "idx_files_owner_parent_active": "trashed_at IS NULL",
+        "idx_files_owner_purge_after": "trashed_at IS NOT NULL",
+    }
+
+    indexes = {
+        index.name: index
+        for table in module.Base.metadata.tables.values()
+        for index in table.indexes
+    }
+
+    for index_name, predicate in expected_partial_indexes.items():
+        index = indexes[index_name]
+        sqlite_where = index.dialect_options["sqlite"].get("where")
+        postgresql_where = index.dialect_options["postgresql"].get("where")
+
+        assert str(sqlite_where) == predicate
+        assert str(postgresql_where) == predicate
 
 
 def test_file_metadata_round_trips_drive_fields() -> None:
@@ -122,6 +161,39 @@ def test_active_sibling_filenames_must_be_unique() -> None:
                 object_key="user-1/file-2",
             )
         )
+
+
+def test_postgres_trashed_file_does_not_block_same_name_active_reuse() -> None:
+    module, repository = build_postgres_repository()
+    try:
+        trashed = FileRecord(
+            file_id="file-1",
+            owner_id="user-1",
+            filename="Outline.pdf",
+            mime_type="application/pdf",
+            size=10,
+            tags=[],
+            object_key="user-1/file-1",
+            trashed_at=datetime(2026, 4, 8, tzinfo=timezone.utc),
+        )
+        replacement = FileRecord(
+            file_id="file-2",
+            owner_id="user-1",
+            filename="outline.pdf",
+            mime_type="application/pdf",
+            size=11,
+            tags=[],
+            object_key="user-1/file-2",
+        )
+
+        repository.create_file(trashed)
+        repository.create_file(replacement)
+
+        stored = repository.get_file("user-1", "file-2")
+        assert stored is not None
+        assert stored.filename == "outline.pdf"
+    finally:
+        module.Base.metadata.drop_all(repository.engine)
 
 
 def test_list_items_returns_mixed_active_children_only() -> None:
