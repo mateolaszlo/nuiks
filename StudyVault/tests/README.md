@@ -108,6 +108,15 @@ These tests usually rely on `tests/conftest.py`, which:
 - rewrites old public test paths like `/api/...` to `/api/v1/...`
 - loads service apps directly with in-memory fakes
 
+The catalog repository suite also includes one optional PostgreSQL-backed regression test for dialect-specific partial-index behavior. To run it, point `STUDYVAULT_TEST_POSTGRES_URL` at a disposable PostgreSQL database and run:
+
+```bash
+STUDYVAULT_TEST_POSTGRES_URL='postgresql+psycopg://user:password@127.0.0.1:5432/test_db' \
+PYTHONPATH=. .venv/bin/pytest -q tests/services/catalog-service/test_catalog_repository.py -k postgres
+```
+
+That optional test recreates the catalog schema with `drop_all()` / `create_tables()`, so do not aim it at your main local StudyVault database.
+
 ### Integration tests
 
 Run integration tests:
