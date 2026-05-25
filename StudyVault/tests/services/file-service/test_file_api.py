@@ -415,6 +415,7 @@ def test_file_upload_returns_failure_when_catalog_publish_fails() -> None:
     assert downstream.catalog_records == []
     assert downstream.search_records == []
     assert downstream.activity_file_ids == []
+    assert object_store._objects == {}
 
 
 def test_file_old_unversioned_public_path_returns_not_found() -> None:

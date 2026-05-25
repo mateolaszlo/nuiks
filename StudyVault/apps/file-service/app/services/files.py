@@ -241,6 +241,27 @@ class FileService:
         )
 
     @staticmethod
+    def _log_orphan_cleanup_failure(
+        *,
+        user: AuthenticatedUser,
+        file_record: FileRecord,
+        exc: Exception,
+    ) -> None:
+        logger.error(
+            "orphaned upload cleanup failed",
+            event_name="orphaned_upload_cleanup_failed",
+            event_category="file",
+            file_id=file_record.file_id,
+            owner_id=file_record.owner_id,
+            owner_username=user.username,
+            owner_email=user.email,
+            filename=file_record.filename,
+            object_key=file_record.object_key,
+            status="failed",
+            error=str(exc),
+        )
+
+    @staticmethod
     def _validate_upload_metadata(*, filename: str, tags: list[str]) -> list[str]:
         if not filename.strip():
             raise api_error(
@@ -536,6 +557,14 @@ class FileService:
                 operation="publish_catalog",
                 exc=exc,
             )
+            try:
+                await run_in_threadpool(self.object_store.delete, file_record.object_key)
+            except Exception as cleanup_exc:
+                self._log_orphan_cleanup_failure(
+                    user=user,
+                    file_record=file_record,
+                    exc=cleanup_exc,
+                )
             raise api_error(
                 status_code=status.HTTP_502_BAD_GATEWAY,
                 detail="Upload stored, but downstream synchronization failed",

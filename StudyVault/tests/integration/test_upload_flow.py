@@ -3,6 +3,7 @@ from __future__ import annotations
 import anyio
 from fastapi import HTTPException
 
+from studyvault_backend_common.http import ServiceClientError
 from studyvault_backend_common.models import ActivityRecord, AuthenticatedUser, FileRecord, UserStorageUsage
 from tests.conftest import load_service_module
 
@@ -58,6 +59,28 @@ class FakeUpload:
 
     async def close(self) -> None:
         self.closed = True
+
+
+class FailingCatalogDownstream(FakeDownstream):
+    async def publish_catalog(self, file_record: FileRecord, *, bearer_token: str) -> None:
+        raise ServiceClientError("POST http://catalog.test/internal/catalog/files failed with status 503")
+
+
+class DeleteFailingObjectStore:
+    def __init__(self) -> None:
+        self._objects: dict[str, bytes] = {}
+
+    def store(self, file_record: FileRecord, stream, size: int) -> None:
+        self._objects[file_record.object_key] = stream.read(size)
+
+    def get(self, object_key: str) -> bytes:
+        return self._objects[object_key]
+
+    def delete(self, object_key: str) -> None:
+        raise RuntimeError("cleanup delete failed")
+
+    def ping(self) -> None:
+        return None
 
 
 def test_upload_flow_produces_metadata_search_and_activity_views() -> None:
@@ -156,3 +179,64 @@ def test_upload_flow_rejects_when_quota_would_be_exceeded() -> None:
     assert downstream.activity_records == []
     assert object_store._objects == {}
     assert upload.closed is True
+
+
+def test_upload_flow_logs_cleanup_failure_when_catalog_publish_fails() -> None:
+    service_module = load_service_module("file", "app.services.files")
+    object_store = DeleteFailingObjectStore()
+    downstream = FailingCatalogDownstream()
+    logged_errors: list[tuple[str, dict[str, object]]] = []
+
+    class FakeLogger:
+        def error(self, message: str, **kwargs: object) -> None:
+            logged_errors.append((message, kwargs))
+
+        def info(self, *args: object, **kwargs: object) -> None:
+            return None
+
+        def warning(self, *args: object, **kwargs: object) -> None:
+            return None
+
+    async def immediate_run_in_threadpool(func, *args, **kwargs):
+        return func(*args, **kwargs)
+
+    service_module.run_in_threadpool = immediate_run_in_threadpool
+    service_module.logger = FakeLogger()
+    service = service_module.FileService(
+        object_store=object_store,
+        downstream=downstream,
+        max_upload_bytes=1000,
+    )
+    user = AuthenticatedUser(
+        subject="test-user",
+        email="test@example.com",
+        username="test-user",
+        roles=["user"],
+        token="fake",
+    )
+    upload = FakeUpload(filename="summary.md", content=b"# summary", content_type="text/markdown")
+
+    try:
+        anyio.run(
+            lambda: service.upload_file(
+                user=user,
+                upload=upload,
+                tags=["revision"],
+                parent_folder_id=None,
+            )
+        )
+    except HTTPException as exc:
+        response = exc
+    else:
+        raise AssertionError("expected catalog failure to raise HTTPException")
+
+    assert response.status_code == 502
+    assert response.code == "downstream_sync_failed"
+    assert len(object_store._objects) == 1
+    assert upload.closed is True
+    assert any(
+        message == "orphaned upload cleanup failed"
+        and payload.get("event_name") == "orphaned_upload_cleanup_failed"
+        and payload.get("object_key")
+        for message, payload in logged_errors
+    )
