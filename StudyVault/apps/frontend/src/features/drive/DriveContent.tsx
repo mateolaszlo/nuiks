@@ -14,7 +14,7 @@ export function DriveContent(props: {
   const { drive, uploads, currentView, currentFolderLabel, isBusy } = props;
 
   return (
-    <section className="surface content-surface">
+    <section className="surface content-surface drive-content-surface">
       <div className="section-header section-header-drive">
         <div>
           <p className="eyebrow">{currentView === "drive" ? "My Drive" : "Trash"}</p>

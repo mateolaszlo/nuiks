@@ -41,6 +41,8 @@ export async function openDriveWorkspace(page: Page, username = "demo") {
   await page.goto(BASE_URL);
   await expect(page.getByText(username, { exact: true }).first()).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole("heading", { name: "My Drive" })).toBeVisible({ timeout: 60_000 });
+  await page.getByRole("button", { name: "My Drive" }).first().click();
+  await expect(page.locator(".breadcrumbs")).toHaveCount(0, { timeout: 60_000 });
 }
 
 export async function openAdminWorkspace(page: Page) {

@@ -76,20 +76,24 @@ export function DriveSurface(
 
   return (
     <div
-      className={["drive-drop-surface", activeDropTarget === "drive-surface" ? "drive-drop-surface-active" : ""]
+      className={[
+        "drive-drop-surface",
+        currentItems.length === 0 ? "drive-drop-surface-empty" : "",
+        activeDropTarget === "drive-surface" ? "drive-drop-surface-active" : "",
+      ]
         .filter(Boolean)
         .join(" ")}
       onDragOver={onDriveSurfaceDragOver}
       onDragLeave={onDriveSurfaceDragLeave}
       onDrop={onDriveSurfaceDrop}
     >
+      {currentItems.length === 0 ? (
+        <div className="empty-state drive-empty-state">
+          <strong>{currentFolderId ? "This folder is empty." : "Your drive is empty."}</strong>
+          <p>{currentFolderId ? "Upload or create a folder here." : "Upload a file or create a folder to get started."}</p>
+        </div>
+      ) : null}
       <div className="drive-grid">
-        {currentItems.length === 0 ? (
-          <div className="empty-state">
-            <strong>{currentFolderId ? "This folder is empty." : "Your drive is empty."}</strong>
-            <p>{currentFolderId ? "Upload or create a folder here." : "Upload a file or create a folder to get started."}</p>
-          </div>
-        ) : null}
         <DriveGrid
           items={currentItems}
           selectedDriveItem={selectedDriveItem}

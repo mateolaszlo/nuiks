@@ -373,7 +373,10 @@ test("external files can be dropped onto a folder tile and upload into that fold
     await expect(driveSurface.locator(".drive-tile").filter({ hasText: filename })).toHaveCount(0);
   }
 
-  await folderTile.dblclick();
+  const refreshedFolderTile = driveSurface.locator(".drive-tile").filter({ hasText: folderName }).first();
+  await expect(refreshedFolderTile).toBeVisible({ timeout: 60_000 });
+  await refreshedFolderTile.getByRole("button", { name: `More actions for ${folderName}` }).click();
+  await page.locator(".context-menu").getByRole("button", { name: "Open" }).click();
   await expect(page.locator(".breadcrumb-current")).toContainText(folderName);
   for (const filename of filenames) {
     await expect(page.locator(".drive-tile").filter({ hasText: filename }).first()).toBeVisible({
@@ -475,7 +478,9 @@ test("same-name file move conflict stays local to the move form", async ({ page 
 
   const folderTile = driveSurface.locator(".drive-tile").filter({ hasText: folderName }).first();
   await expect(folderTile).toBeVisible({ timeout: 60_000 });
-  await folderTile.dblclick();
+  await folderTile.getByRole("button", { name: `More actions for ${folderName}` }).click();
+  await page.locator(".context-menu").getByRole("button", { name: "Open" }).click();
+  await expect(page.locator(".breadcrumb-current")).toContainText(folderName);
 
   await page.locator("#upload-file").setInputFiles({
     name: filename,
@@ -504,11 +509,14 @@ test("same-name file move conflict stays local to the move form", async ({ page 
   await driveSurface.getByRole("button", { name: `More actions for ${filename}` }).first().click();
   await page.locator(".context-menu").getByRole("button", { name: "Move to…" }).click();
 
-  const moveForm = rootFileTile.locator("form").first();
+  const moveForm = driveSurface.locator(".drive-tile").filter({ hasText: filename }).first().locator("form").first();
   await moveForm.getByRole("combobox").selectOption(folderName);
   await moveForm.getByRole("button", { name: "Move" }).click();
 
-  await expect(moveForm.getByText(`A file named "${filename}" already exists in ${folderName}.`)).toBeVisible();
+  const refreshedMoveForm = driveSurface.locator(".drive-tile").filter({ hasText: filename }).first().locator("form").first();
+  await expect(refreshedMoveForm.locator(".error-text")).toContainText(
+    `A file named "${filename}" already exists in ${folderName}.`,
+  );
   await expect(page.locator(".error-banner")).toHaveCount(0);
 });
 
@@ -552,9 +560,10 @@ test("folder details panel loads recursive counts and total size", async ({ page
   await page.getByLabel("Folder name").fill(folderName);
   await page.getByRole("button", { name: "Create Folder" }).click();
 
-  const parentFolderTile = driveSurface.locator(".drive-tile").filter({ hasText: folderName }).first();
+  let parentFolderTile = driveSurface.locator(".drive-tile").filter({ hasText: folderName }).first();
   await expect(parentFolderTile).toBeVisible({ timeout: 60_000 });
-  await parentFolderTile.dblclick();
+  await parentFolderTile.getByRole("button", { name: `More actions for ${folderName}` }).click();
+  await page.locator(".context-menu").getByRole("button", { name: "Open" }).click();
 
   const parentFolderSurface = page.locator("section").filter({ has: page.getByRole("heading", { name: folderName }) }).first();
   await expect(page.locator(".breadcrumb-current")).toContainText(folderName);
@@ -564,7 +573,8 @@ test("folder details panel loads recursive counts and total size", async ({ page
 
   const childFolderTile = parentFolderSurface.locator(".drive-tile").filter({ hasText: childFolderName }).first();
   await expect(childFolderTile).toBeVisible({ timeout: 60_000 });
-  await childFolderTile.dblclick();
+  await childFolderTile.getByRole("button", { name: `More actions for ${childFolderName}` }).click();
+  await page.locator(".context-menu").getByRole("button", { name: "Open" }).click();
 
   await expect(page.locator(".breadcrumb-current")).toContainText(childFolderName);
   await page.locator("#upload-file").setInputFiles({
@@ -577,6 +587,7 @@ test("folder details panel loads recursive counts and total size", async ({ page
 
   await page.locator(".breadcrumbs").getByRole("button", { name: "My Drive" }).click();
   await expect(page.getByRole("heading", { name: "My Drive" })).toBeVisible({ timeout: 60_000 });
+  parentFolderTile = driveSurface.locator(".drive-tile").filter({ hasText: folderName }).first();
   await expect(parentFolderTile).toBeVisible({ timeout: 60_000 });
 
   await parentFolderTile.click();

@@ -74,7 +74,7 @@ export function useDriveWorkspace(options: UseDriveWorkspaceOptions) {
   async function handleOpenDrive() {
     try {
       setIsBusy(true);
-      await data.loadFolder(data.currentFolderId);
+      await data.loadFolder(null);
       selection.resetTransientState();
       setError(null);
     } catch (navigationError) {

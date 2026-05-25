@@ -142,7 +142,15 @@ export function DriveWorkspace(props: {
   } = drive;
 
   return (
-    <div className="app-shell">
+    <div
+      className={[
+        "app-shell",
+        "app-shell-drive",
+        sidebarCollapsed ? "app-shell-sidebar-collapsed" : "",
+      ]
+        .filter(Boolean)
+        .join(" ")}
+    >
       <DriveSidebar layout={layout} uploads={uploads} usage={usage} drive={drive} />
 
       <section className="workspace">
@@ -166,7 +174,7 @@ export function DriveWorkspace(props: {
         {error ? <div className="error-banner">{error}</div> : null}
         {searchFormError ? <p className="error-text">{searchFormError}</p> : null}
 
-        <div className="workspace-body">
+        <div className={drivePanelMode === "hidden" ? "workspace-body workspace-body-drive-full" : "workspace-body"}>
           <div className="content-column">
             <SearchResultsPanel
               searchModeActive={searchModeActive}
