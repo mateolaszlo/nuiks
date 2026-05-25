@@ -471,6 +471,16 @@ def test_logstash_drops_local_gateway_probe_noise() -> None:
     assert "drop {}" in contents
 
 
+def test_logstash_drops_synthetic_frontend_probe_noise() -> None:
+    project_root = Path(__file__).resolve().parents[2]
+    contents = (project_root / "infra" / "observability" / "logstash.conf").read_text()
+
+    assert '[service] == "frontend"' in contents
+    assert '^127\\.0\\.0\\.1 - - \\[[^\\]]+\\] "GET \\/ HTTP\\/1\\.1" 200 -$' in contents
+    assert '^172\\.(1[6-9]|2[0-9]|3[0-1])\\.\\d{1,3}\\.\\d{1,3} - - \\[[^\\]]+\\] "GET \\/ HTTP\\/1\\.0" 200 -$' in contents
+    assert "Drop synthetic frontend root requests from Docker health checks." in contents
+
+
 def test_gateway_cloudflare_real_ip_restore_is_configured() -> None:
     project_root = Path(__file__).resolve().parents[2]
     nginx_contents = (project_root / "infra" / "nginx" / "nginx.conf.template").read_text()
