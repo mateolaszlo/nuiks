@@ -481,6 +481,36 @@ def test_logstash_drops_synthetic_frontend_probe_noise() -> None:
     assert "Drop synthetic frontend root requests from Docker health checks." in contents
 
 
+def test_logstash_parses_gateway_rate_limit_errors() -> None:
+    project_root = Path(__file__).resolve().parents[2]
+    contents = (project_root / "infra" / "observability" / "logstash.conf").read_text()
+
+    assert "gateway_rate_limited" in contents
+    assert 'status_code" => "429"' in contents
+    assert 'request_outcome" => "client_error"' in contents
+    assert "rate_limit_zone" in contents
+    assert "rate_limit_excess" in contents
+    assert "gateway_error_timestamp" in contents
+    assert 'match => [ "gateway_error_timestamp", "yyyy/MM/dd HH:mm:ss" ]' in contents
+    assert 'request: "%{WORD:method} %{DATA:path} HTTP/%{NUMBER:http_version}"' in contents
+    assert 'host: "%{DATA:host_name}"' in contents
+    assert 'referrer: "%{DATA:referrer}"' in contents
+
+
+def test_frontend_upload_fallback_messages_are_human_friendly() -> None:
+    project_root = Path(__file__).resolve().parents[2]
+    api_client_contents = (project_root / "apps" / "frontend" / "src" / "api" / "client.ts").read_text()
+    app_utils_contents = (project_root / "apps" / "frontend" / "src" / "app" / "appUtils.ts").read_text()
+
+    assert 'if (status === 429)' in api_client_contents
+    assert 'return "rate_limited";' in api_client_contents
+    assert 'return "Too many upload attempts. Wait a moment and try again.";' in api_client_contents
+    assert 'return "Upload service is temporarily unavailable. Try again in a moment.";' in api_client_contents
+    assert 'return "The upload request was invalid. Check the selected file and try again.";' in api_client_contents
+    assert 'if (error.code === "rate_limited")' in app_utils_contents
+    assert "Too many upload attempts were sent in a short time." in app_utils_contents
+
+
 def test_gateway_cloudflare_real_ip_restore_is_configured() -> None:
     project_root = Path(__file__).resolve().parents[2]
     nginx_contents = (project_root / "infra" / "nginx" / "nginx.conf.template").read_text()

@@ -440,6 +440,9 @@ function defaultErrorCategory(status: number): ApiErrorResponse["category"] {
   if (status === 413) {
     return "validation";
   }
+  if (status === 429) {
+    return "unavailable";
+  }
   if (status === 404) {
     return "not_found";
   }
@@ -465,6 +468,9 @@ function defaultErrorCode(status: number): string {
   if (status === 413) {
     return "upload_size_exceeded";
   }
+  if (status === 429) {
+    return "rate_limited";
+  }
   if (status === 404) {
     return "not_found";
   }
@@ -489,6 +495,27 @@ function defaultErrorCode(status: number): string {
 function defaultErrorMessage(status: number): string {
   if (status === 413) {
     return "Uploaded file exceeds the maximum allowed size";
+  }
+  if (status === 400 || status === 422) {
+    return "The upload request was invalid. Check the selected file and try again.";
+  }
+  if (status === 401) {
+    return "Your session expired. Sign in again and retry the upload.";
+  }
+  if (status === 403) {
+    return "You do not have permission to upload here.";
+  }
+  if (status === 404) {
+    return "The upload destination could not be found. Refresh the workspace and try again.";
+  }
+  if (status === 409) {
+    return "An item with the same name already exists in the destination.";
+  }
+  if (status === 429) {
+    return "Too many upload attempts. Wait a moment and try again.";
+  }
+  if (status >= 500) {
+    return "Upload service is temporarily unavailable. Try again in a moment.";
   }
   return `Request failed with status ${status}`;
 }

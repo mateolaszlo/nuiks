@@ -191,6 +191,27 @@ export function getUploadErrorMessage(error: unknown): string {
     if (error.code === "upload_network_error") {
       return "Upload could not reach the server. Check your connection and try again.";
     }
+    if (error.code === "rate_limited") {
+      return "Too many upload attempts were sent in a short time. Wait a moment and try again.";
+    }
+    if (error.code === "unauthorized") {
+      return "Your session expired. Sign in again and retry the upload.";
+    }
+    if (error.code === "forbidden") {
+      return "You do not have permission to upload to this location.";
+    }
+    if (error.code === "not_found") {
+      return "The upload destination could not be found. Refresh the workspace and try again.";
+    }
+    if (error.code === "conflict") {
+      return "An item with the same name already exists in the destination.";
+    }
+    if (error.code === "invalid_request") {
+      return "The upload request was invalid. Check the file and try again.";
+    }
+    if (error.code === "service_unavailable") {
+      return "Upload service is temporarily unavailable. Try again in a moment.";
+    }
     return error.message;
   }
   if (error instanceof Error) {
