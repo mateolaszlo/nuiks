@@ -483,7 +483,7 @@ jobs:
       - full-test
     steps:
       - name: Download dashboard source
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v8
         with:
           name: dashboard-source
           path: dashboard-source
@@ -492,33 +492,33 @@ jobs:
         run: mkdir -p dashboard-summaries
 
       - name: Download secret-scan summary
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v8
         with:
           name: dashboard-summary-secret-scan
           path: dashboard-summaries/secret-scan
 
       - name: Download dependency-scan summary
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v8
         with:
           name: dashboard-summary-dependency-scan
           path: dashboard-summaries/dependency-scan
 
       - name: Download image-scan summary
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v8
         with:
           name: dashboard-summary-image-scan
           path: dashboard-summaries/image-scan
 
       - name: Download pytest summary
         if: github.ref == 'refs/heads/testing'
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v8
         with:
           name: dashboard-summary-pytest
           path: dashboard-summaries/pytest
 
       - name: Download full-test summary
         if: github.ref == 'refs/heads/main'
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v8
         with:
           name: dashboard-summary-full-test
           path: dashboard-summaries/full-test
