@@ -794,7 +794,8 @@ test("failed queued uploads stay visible with retry and dismiss actions", async 
 
   const queueRow = queuePanel.locator(".upload-queue-row").filter({ hasText: filename }).first();
   await expect(queueRow).toBeVisible({ timeout: 60_000 });
-  await expect(queueRow).toContainText("forced upload failure");
+  // Upload queue failures intentionally assert the frontend-friendly mapped message, not raw API detail text.
+  await expect(queueRow).toContainText("Upload service is temporarily unavailable. Try again in a moment.");
   await expect(queueRow.getByRole("button", { name: "Retry" })).toBeVisible();
   await expect(queueRow.getByRole("button", { name: "Dismiss" })).toBeVisible();
   await expect(page.locator(".error-banner")).toHaveCount(0);
