@@ -72,7 +72,7 @@ jobs:
 
       - name: Upload secret-scan dashboard summary
         if: always()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: dashboard-summary-secret-scan
           path: ${{ runner.temp }}/dashboard-artifacts/secret-scan
@@ -84,7 +84,7 @@ jobs:
 
       - name: Upload dashboard source
         if: always()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: dashboard-source
           path: ${{ runner.temp }}/dashboard-source.tgz
@@ -162,7 +162,7 @@ jobs:
 
       - name: Upload dependency-scan dashboard summary
         if: always()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: dashboard-summary-dependency-scan
           path: ${{ runner.temp }}/dashboard-artifacts/dependency-scan
@@ -231,7 +231,7 @@ jobs:
 
       - name: Upload image-scan dashboard summary
         if: always()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: dashboard-summary-image-scan
           path: ${{ runner.temp }}/dashboard-artifacts/image-scan
@@ -290,7 +290,7 @@ jobs:
 
       - name: Upload pytest dashboard summary
         if: always()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: dashboard-summary-pytest
           path: ${{ runner.temp }}/dashboard-artifacts/pytest
@@ -466,7 +466,7 @@ jobs:
 
       - name: Upload full-test dashboard summary
         if: always()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: dashboard-summary-full-test
           path: ${{ runner.temp }}/dashboard-artifacts/full-test
